@@ -1,0 +1,9 @@
+{
+  "montymi": 1,
+  "kits": {
+    "authkit": {
+      "floor": "0.2.0",
+      "why": "network.signin pins Styx's issuer and finds a non-public app only by its address; unguarded_routes checks routes inside included routers"
+    }
+  }
+}
