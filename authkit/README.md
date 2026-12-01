@@ -1,0 +1,140 @@
+# authkit
+
+Package `montymi-authkit`, imported as `authkit`. Install a release by URL with its hash (see the
+[repository README](../README.md#installing)).
+
+How every app signs people in through the central auth service (Zitadel). The only way an
+app authenticates: it gets an opaque subject and this app's roles — never an email — and
+refuses anyone without a role here.
+
+## Use in an app
+
+```python
+from authkit import AppConfig, discover, start_login, finish_login, renew, logout_notice
+from authkit import NotPermitted, SignInFailed, PLAYER, RENEW_AFTER_S
+
+cfg = AppConfig(
+    app="chess",
+    provider=discover("https://auth.example.com"),
+    client_id=os.environ["AUTH_CLIENT_ID"],
+    client_secret=os.environ["AUTH_CLIENT_SECRET"],
+    redirect_uri=f"{PUBLIC_URL}/api/auth/callback",
+    project_id=os.environ["AUTH_PROJECT_ID"],
+    org_id=os.environ["AUTH_ORG_ID"],  # the `players` org: its sign-in page, and only its people
+    google_sub=True,  # migration only: Identity.google_sub links a player's pre-Charon account
+    state_secret=bytes.fromhex(os.environ["AUTH_STATE_SECRET"]),  # 32+ random bytes
+)
+```
+
+### A public client (a member's published app)
+
+When Charon publishes a member's app, it gives the app a **public** client: a client id and no
+secret (code flow with PKCE, redirects on the app's own origin). Say so with
+`token_auth="none"` and an empty `client_secret`; the token endpoint then gets the client id
+alone, and PKCE, which every sign-in uses, binds the code to the browser that started it. The
+rest is the same, renewal included. The four values are on the publisher's page in Charon
+(`/publisher`):
+
+```python
+cfg = AppConfig(
+    app="birds",
+    provider=discover(os.environ["AUTH_ISSUER"]),
+    client_id=os.environ["AUTH_CLIENT_ID"],
+    client_secret="",
+    token_auth="none",
+    redirect_uri=f"{PUBLIC_URL}/api/auth/callback",
+    project_id=os.environ["AUTH_PROJECT_ID"],
+    org_id=os.environ["AUTH_ORG_ID"],
+    state_secret=bytes.fromhex(os.environ["AUTH_STATE_SECRET"]),
+)
+```
+
+A secret with `token_auth="none"`, or no secret with `basic` or `post`, is a `ConfigError`.
+
+### An admitted app: its ids from Charon
+
+An app the owner admits (`propose_admit`) needn't be given its ids at all. Charon serves them,
+signed with its catalog key, at `<charon>/.well-known/montymi/apps/<id>/signin`, and
+`authkit.network.signin` reads them and checks them as the gateway checks the catalog. The app
+pins only the network key, which is public:
+
+```python
+from authkit import network
+
+found = network.signin(
+    "gym",                                   # the app's id in the catalog (its card's id)
+    PUBLIC_URL,                              # the document must name this address
+    os.environ["AUTH_NETWORK_KEY"],          # ed25519:…, never taken from Charon
+)
+cfg = AppConfig(
+    app="gymini",
+    provider=discover(found.issuer),
+    client_id=found.client_id,
+    client_secret="",
+    token_auth="none",
+    redirect_uri=f"{PUBLIC_URL}/api/auth/callback",
+    project_id=found.project_id,
+    org_id=found.org_id,
+    state_secret=bytes.fromhex(os.environ["AUTH_STATE_SECRET"]),
+)
+```
+
+Before the app is admitted, and whenever anything fails to check out, `signin` raises
+`ConfigError`: keep sign-in closed and try again later (a minute is plenty). Once admitted, the
+app signs people in on its next try, with no redeploy.
+
+| Route | Does |
+|---|---|
+| `GET /api/auth/start` | `start_login(cfg, return_to)`; set `cookie` as an HttpOnly, SameSite=Lax login cookie (10 min); redirect to `url`. |
+| `GET /api/auth/callback` | `finish_login(cfg, cookie=…, code=…, state=…, error=…)`; on success start the app's own session holding `identity.subject`, `roles`, `session_id`, `refresh_token`; on `SignInFailed` (incl. `NotPermitted`) clear the cookie and redirect to the failure page. |
+| every request | if the session is older than `RENEW_AFTER_S`, `renew(cfg, identity)`; on `SignInFailed` end the session. |
+| MCP connector token refresh | `confirm_access(cfg, subject, stored_refresh_token)`; store the rotated `refresh_token` it returns (one renewal per person at a time); on `SignInFailed` revoke the connector's tokens. |
+| `POST /api/auth/backchannel-logout` | `logout_notice(cfg, form["logout_token"])`; end sessions matching `session_id` (or all of `subject`); 200. `SignInFailed` → 400. |
+
+Guard routes with `authkit.fastapi.require(PLAYER, current_identity)`, and add to the app's
+tests:
+
+```python
+from authkit.fastapi import unguarded_routes
+assert unguarded_routes(app, PUBLIC_PATHS) == []
+```
+
+For API calls from Charon, use `authkit.fastapi.require_bearer` with the app's
+ZITADEL project and an explicit list of trusted gateway OAuth client IDs. This verifies
+the app-specific audience and required role and supplies the caller's subject to the
+handler. LangKit's FastAPI router uses the same guard when mounting a declared read action.
+
+## Linking accounts from before Charon
+With `google_sub=True`, `Identity.google_sub` is the player's Google `sub`, read from the
+verified ID token. An app keys its accounts by Charon's `subject`; on a subject's first sign-in
+it may look up the old account whose Google credential has this `sub` and bind the two, once.
+Enforce that once in the database: unique on the Charon subject and unique on the old account.
+Turn it off (and drop the old credentials) when every account is linked or abandoned.
+
+## Where Zitadel lives
+Only `authkit/zitadel.py` names Zitadel (its scopes and claims); a test fails if any other
+module does. Moving to another identity provider means replacing that one module.
+
+## Guarantees (each has a test)
+- PKCE (S256), `state` and `nonce` checked; the login cookie is signed per app and expires.
+- A public client (`token_auth="none"`) sends its client id and never a secret or an
+  `Authorization` header; only it may have no secret.
+- ID tokens: RS256 only, issuer, audience, `azp` when several audiences, expiry, nonce.
+- With `org_id` set, the sign-in names that organization, and a token for anyone from
+  another organization is refused.
+- Roles come only from this app's project claim; unknown role names are ignored; no role →
+  `NotPermitted`. `admin` includes `player`.
+- Renewal re-reads roles and fails closed: refused refresh, no ID token, another subject.
+- Logout tokens: the logout event, no nonce, a subject or session, at most 5 minutes old.
+- `safe_return_to` allows only a path on this site.
+
+## Develop
+
+```
+python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
+.venv/bin/pytest -q && .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
+```
+
+The roles claim, the scopes and refresh returning a fresh ID token were confirmed against
+the live Zitadel on 2026-11-13. One `# VERIFY` remains: that Google honours
+`prompt=select_account` when Zitadel passes it on.

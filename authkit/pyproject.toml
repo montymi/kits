@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "montymi-authkit"
+version = "0.2.0"
+description = "Sign-in and role checks against the central auth service, for every app."
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = [
+    "pyjwt[crypto]>=2.8",
+    "httpx>=0.27",
+]
+
+[project.urls]
+Source = "https://github.com/montymi/kits/tree/main/authkit"
+Security = "https://github.com/montymi/kits/blob/main/SECURITY.md"
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.110"]
+test = ["pytest>=8", "fastapi>=0.110", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

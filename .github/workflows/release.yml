@@ -1,0 +1,71 @@
+name: release
+# Push a tag <kit>-v<version> (authkit-v0.2.0). This tests and builds that kit, then waits for
+# the owner's approval (the `release` environment) before it attests the files and publishes
+# a GitHub release with the wheel, the sdist and SHA256SUMS.
+on:
+  push:
+    tags: ["*-v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      kit: ${{ steps.tag.outputs.kit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - id: tag
+        name: The tag names a kit and its exact version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          kit="${TAG%-v*}"; version="${TAG##*-v}"
+          test -f "$kit/pyproject.toml" || { echo "::error::no kit named $kit"; exit 1; }
+          declared=$(python -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "$kit/pyproject.toml")
+          test "$declared" = "$version" || { echo "::error::$kit/pyproject.toml says $declared, the tag says $version"; exit 1; }
+          echo "kit=$kit" >> "$GITHUB_OUTPUT"
+      - name: Test
+        working-directory: ${{ steps.tag.outputs.kit }}
+        run: |
+          python -m pip install -e '.[test]' build
+          ruff check src tests
+          python -m pytest -q
+      - name: Build
+        working-directory: ${{ steps.tag.outputs.kit }}
+        run: |
+          python -m build --outdir ../dist
+          cd ../dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*.whl, dist/*.tar.gz"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes "Install by URL with the hash from SHA256SUMS. Verify with: gh attestation verify <file> --repo $GITHUB_REPOSITORY"

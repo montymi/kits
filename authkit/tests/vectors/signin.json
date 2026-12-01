@@ -1,0 +1,343 @@
+{
+  "about": "Signed by auth-mcp/tests/signin_vectors.rs. Every reader of sign-in documents must accept the cases marked accept and refuse the others, checking each with the delegation, network_key, did, app, url, issuer and now given here.",
+  "app": "gym",
+  "cases": [
+    {
+      "accept": true,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "-4l38l-hXUeOp2CHBdjFbWl0Sr6SNuvpE8mxHL5bRYqfYoT7OtIW_11OajZZbDeDbkBpgWwNAR_nKPRTzT3sDw",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "charon's own document"
+    },
+    {
+      "accept": true,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "extra": {
+          "10": 1,
+          "9": 2,
+          "B": 3,
+          "a": 4,
+          "é": 5,
+          "！": 6,
+          "😀": 7
+        },
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "list": [
+          true,
+          false,
+          null,
+          0,
+          -1,
+          1.5
+        ],
+        "network": "did:web:charon.example.com",
+        "note": "café ✓   </script> \"q\" \\ 😀",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "Pdrtrdx6BP_6fRrOYrdX66xLQqIg86SI1Hx2QJl29chVMGXqiNtBxx-4P3jPlEgqou7rmUDnK3B_Iyxe8WV9Ag",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "canonical json traps"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "999999999999999999",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "-4l38l-hXUeOp2CHBdjFbWl0Sr6SNuvpE8mxHL5bRYqfYoT7OtIW_11OajZZbDeDbkBpgWwNAR_nKPRTzT3sDw",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "changed after signing"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "bwbeXSTdgV8AXDHqU7AjcHwNuhaevZNNrSwvLL9XpN7UGUPJsr_JnRcu0a74BuLvPxNu6yY_A9rqyy-mWJEpBQ",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "signed by another key"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "hFsMy0zjaN7WpGno-JSjM221GMGXnz4vRJG7rhubrBF00vCLhanKN3pT_iugg_-nqg3dJzcaL1jJ00JF9ofPAA",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "names another catalog key"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "chess",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "gZDPTIx1oA2ORXl1g16-Di0RlFrbL5Ssmd_2H8loBG9JoJ99bkmMUW6sIvt_wstsPzl3VZBPcfTnpXJf_V1bAQ",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "another app's"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "nG7aHhmS_rrBAsee6svc5XYTU8UdgRRq_3g2HcMw-92hUF_sGdXsU3nCpeUwyoafQKBOU_e1iiqw9CGV9Y59Cw",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://evil.example.com"
+      },
+      "name": "another address"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://evil.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "EJbBgRUtLeU1pB4ywUK0Q2vMVgBMzcDcbnRbbVKZGQQ_2fu3CltZqh9MS6rhepYkvMtFfM6_5IrYzXKXihNaCw",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "another identity provider"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:other.example",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "V89Gp-BbpO9CS9SlZoL72eTL8hJXbo2N7XGdV_iKy40wbAFT5jnM6V3l-PiWFKMhCTJFMciFXkRWjv_LZvKZAA",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "another network"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "2Gk9nHlM_Z11jEvjUvDNw7OFNk3_iZpX6qhKEkqDxPYgb-hOcsYLhqY62GcaaXnQ5VPn1sOVYK4jyvpkUcJ1AA",
+        "signin": 1,
+        "type": "montymi-connect-catalog",
+        "url": "https://gym.example.com"
+      },
+      "name": "another kind of document"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "5oYEZbKc1RF6RGuUJLrLE8WvdNfwtHVSkIdGqvehSRT6TWMsGqS3A1qJewUfApWdCCuB450PPzrax3UCs3z8Ag",
+        "signin": 2,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "a newer format"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1799999999,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "DkMBfv_g2H2iENuXSB7sjkEEp6rxPQ-Y76li1fPs2n8zeRHKKQtX_sDjPeYIds8mvpRHp7pHhaCuRQrSs5JlDQ",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "expired"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1800003600,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "9UsHRp4PTT4rv5Nv4OgkOGeo9iUNBs5HaXszDh24qE-1bpUak5XxuoMv7-zbOz-5Q7nBP4J-HXcJHt-V4SQzBw",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "issued in the future"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "https://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "HYEtAlMyhrFauLd4g6HitK-6ppK97AQWZpp4YTGW39ovQXw4T_9fzbQC61MxqGKA-zSSzj1VlpEnvlB17-QmBQ",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "a missing id"
+    },
+    {
+      "accept": false,
+      "doc": {
+        "app": "gym",
+        "catalog_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+        "client_id": "401891804661735353",
+        "domain": "example.com",
+        "expires_at": 1800086390,
+        "issued_at": 1799999990,
+        "issuer": "http://styx.example.com",
+        "network": "did:web:charon.example.com",
+        "org_id": "399474308096778169",
+        "project_id": "401891800000000001",
+        "signature": "6mtRjYgRxRjgRmvy4XE_dh7_8kDzwXQtB1grtr0wokv-gFcCbS9XFq-YiItko1HvTy4hnsJ9ofefE4Rj-c4xCA",
+        "signin": 1,
+        "type": "montymi-app-signin",
+        "url": "https://gym.example.com"
+      },
+      "name": "not https"
+    }
+  ],
+  "charon_url": "https://charon.example.com",
+  "delegation": {
+    "created": 1799999900,
+    "did": "did:web:charon.example.com",
+    "log_key": "ed25519:XiEsCYDks5_AlyETSqAhCTdO39JgwNPQPLUByNZUV6k",
+    "network": "example",
+    "network_key": "ed25519:SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0",
+    "nonce": "n",
+    "not_after": 1800010000,
+    "purpose": "connect-catalog",
+    "signature": "Z2sTvMJ9uNazY_mjc_wheZrMQ7Ny-p96yjfuc2PI5s2BF6LIycbXYqKVS04jP2saTaEUqOiD8pc7zdab52UoAQ",
+    "type": "montymi-key-delegation",
+    "version": 1
+  },
+  "did": "did:web:charon.example.com",
+  "issuer": "https://styx.example.com",
+  "network_key": "ed25519:SAdaWX5yGhVuLgeZ3lzAxTJNxufq8c3UYlCGjsUyFd0",
+  "now": 1800000000,
+  "url": "https://gym.example.com"
+}
