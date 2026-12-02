@@ -5,9 +5,7 @@ Please don't open a public issue for it.
 
 ## The floor
 
-The lowest version of each kit an app may run. A release that fixes a security problem raises
-it, and the network checks running apps against it.
-
-| Kit | Floor | Why |
-|---|---|---|
-| authkit | 0.2.0 | `network.signin` pins Styx's issuer and finds a non-public app only by its address; `unguarded_routes` checks routes inside included routers |
+The lowest version of each kit an app may run is in [floor.json](floor.json), with why. A release
+that fixes a security problem raises it in the same pull request. Each app reports the kits it
+runs at `/.well-known/montymi/kits.json`, and the network checks running apps against this file
+every day, so an app below the floor is flagged to the network's owner.
