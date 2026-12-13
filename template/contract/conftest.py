@@ -1,0 +1,115 @@
+"""The reference app, run as a real server beside a real (fake) auth service, and driven over HTTP.
+
+Nothing here knows how the kits were installed (from source, from built wheels, from a release URL):
+that is the point. `scripts/template.sh` installs them one way or another, then runs these.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+import pytest
+from fake_idp import CLIENT_ID, GATEWAY_CLIENT, PROJECT, FakeIdp
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="session")
+def idp():
+    server = FakeIdp().start()
+    yield server
+    server.stop()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_idp(idp):
+    idp.subject, idp.roles = "user-1", {"player": {"org-1": "players.auth.test"}}
+    # One session id per test: a logout notice naming a session ends every session with that id.
+    idp.session_id, idp.deny = f"session-{uuid.uuid4().hex[:8]}", False
+    idp.requests.clear()
+
+
+@pytest.fixture(scope="session")
+def app_url(idp, tmp_path_factory):
+    port = _free_port()
+    url = f"http://127.0.0.1:{port}"
+    env = {
+        **os.environ,
+        "PUBLIC_URL": url,
+        "AUTH_ISSUER": idp.issuer,
+        "AUTH_CLIENT_ID": CLIENT_ID,
+        "AUTH_PROJECT_ID": PROJECT,
+        "AUTH_STATE_SECRET": "ab" * 32,
+        "GATEWAY_CLIENTS": GATEWAY_CLIENT,
+        "APP_DB": str(tmp_path_factory.mktemp("db") / "app.db"),
+        "APP_INSECURE_COOKIES": "1",  # the test speaks http
+    }
+    env.pop("APP_DEV_USER", None)
+    log = (
+        Path(__file__).resolve().parent / ".app.log"
+    )  # kept for reading after a failure
+    with open(log, "wb") as out:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "reference_app.app:app",
+                "--port",
+                str(port),
+            ],
+            env=env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"the app exited:\n{log.read_text()}")
+                try:
+                    if httpx.get(f"{url}/health", timeout=1).status_code == 200:
+                        break
+                except httpx.HTTPError:
+                    time.sleep(0.2)
+            else:
+                raise RuntimeError(
+                    f"the app never answered /health:\n{log.read_text()}"
+                )
+            yield url
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+@pytest.fixture
+def browser(app_url):
+    """A browser: its own cookie jar, and redirects followed by hand so each hop can be seen."""
+    with httpx.Client(base_url=app_url, follow_redirects=False, timeout=10) as client:
+        yield client
+
+
+def sign_in(
+    browser: httpx.Client, idp: FakeIdp, return_to: str = "/library"
+) -> httpx.Response:
+    """The whole trip: the app's /start, the auth service's authorize, the app's /callback."""
+    start = browser.get("/api/auth/start", params={"return_to": return_to})
+    assert start.status_code == 303, start.text
+    authorize = httpx.get(start.headers["location"], follow_redirects=False, timeout=10)
+    assert authorize.status_code == 302, authorize.text
+    parts = urlsplit(authorize.headers["location"])
+    return browser.get(f"{parts.path}?{parts.query}")
