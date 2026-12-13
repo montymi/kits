@@ -22,6 +22,20 @@ from fake_idp import CLIENT_ID, GATEWAY_CLIENT, PROJECT, FakeIdp
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
+# The built frontend (npm run build in template/app/frontend). scripts/template.sh builds it
+# against the kits as installed; the page tests below fail, not skip, when it is not there.
+FRONTEND = Path(__file__).resolve().parents[1] / "app" / "frontend"
+FRONTEND_DIST = Path(os.environ.get("TEMPLATE_FRONTEND_DIST") or FRONTEND / "dist")
+
+
+@pytest.fixture(scope="session")
+def built_frontend() -> Path:
+    assert FRONTEND_DIST.is_dir(), (
+        f"{FRONTEND_DIST} is missing: build the frontend first (scripts/template.sh does)"
+    )
+    return FRONTEND_DIST
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -58,6 +72,8 @@ def app_url(idp, tmp_path_factory):
         "APP_DB": str(tmp_path_factory.mktemp("db") / "app.db"),
         "APP_INSECURE_COOKIES": "1",  # the test speaks http
     }
+    if FRONTEND_DIST.is_dir():
+        env["APP_FRONTEND_DIST"] = str(FRONTEND_DIST)
     env.pop("APP_DEV_USER", None)
     log = (
         Path(__file__).resolve().parent / ".app.log"

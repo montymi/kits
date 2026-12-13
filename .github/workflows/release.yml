@@ -22,6 +22,7 @@ jobs:
       kit: ${{ steps.tag.outputs.kit }}
       version: ${{ steps.tag.outputs.version }}
       python: ${{ steps.tag.outputs.python }}
+      web: ${{ steps.tag.outputs.web }}
       skipped: ${{ steps.gate.outputs.skipped }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +41,7 @@ jobs:
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           [ -f "$kit/pyproject.toml" ] && echo "python=true" >> "$GITHUB_OUTPUT" || echo "python=false" >> "$GITHUB_OUTPUT"
+          { [ -f "$kit/package.json" ] || [ -f "$kit/web/package.json" ]; } && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
       - run: python -m pip install ruff
       - name: Test
         env:
@@ -97,12 +99,12 @@ jobs:
           The reference app was NOT run against this release (SKIP_TEMPLATE_GATE)."
           fi
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "$notes"
-  # What was published, as an app would get it: the release's own wheel, its hash against
+  # What was published, as an app would get it: the release's own wheel or tarball, its hash against
   # SHA256SUMS, its attestation, and the reference app on top. It cannot stop a release that is
   # already out, so a failure here is an alarm: fix forward, or raise the floor and say why.
   verify:
     needs: [build, release]
-    if: needs.build.outputs.python == 'true'
+    if: needs.build.outputs.python == 'true' || needs.build.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -114,7 +116,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: The published wheel, in the reference app
+      - name: The published files, in the reference app
         env:
           GH_TOKEN: ${{ github.token }}
           KIT: ${{ needs.build.outputs.kit }}

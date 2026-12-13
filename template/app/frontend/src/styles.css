@@ -1,0 +1,6 @@
+/* The design system first (tokens, base, type, buttons), then Tailwind. */
+@import '@montymi/designkit/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

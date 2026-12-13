@@ -6,6 +6,7 @@ from authkit.fastapi import unguarded_routes
 from reference_app.app import app
 
 PUBLIC = {
+    "",  # the built page, mounted at /: static files, no one's data
     "/health",
     "/.well-known/montymi/kits.json",  # what Hades reads: the kits that run
     "/styx/grammar",  # the language, described: no data
