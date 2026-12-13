@@ -1,7 +1,8 @@
 name: release
 # Push a tag <kit>-v<version> (authkit-v0.2.0). This tests and builds that kit, then waits for
 # the owner's approval (the `release` environment) before it attests the files and publishes
-# a GitHub release with the wheel, the sdist and SHA256SUMS.
+# a GitHub release with the wheel and sdist (a Python kit), the npm tarball (a browser kit) and
+# SHA256SUMS.
 on:
   push:
     tags: ["*-v*"]
@@ -26,25 +27,19 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           kit="${TAG%-v*}"; version="${TAG##*-v}"
-          test -f "$kit/pyproject.toml" || { echo "::error::no kit named $kit"; exit 1; }
-          declared=$(python -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "$kit/pyproject.toml")
-          test "$declared" = "$version" || { echo "::error::$kit/pyproject.toml says $declared, the tag says $version"; exit 1; }
+          scripts/kit.sh check "$kit" "$version"
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install ruff
       - name: Test
-        working-directory: ${{ steps.tag.outputs.kit }}
+        env:
+          KIT: ${{ steps.tag.outputs.kit }}
+        run: scripts/kit.sh test "$KIT"
+      - name: Build
         env:
           KIT: ${{ steps.tag.outputs.kit }}
         run: |
-          # A kit is released with its siblings' source beside it, not a published copy.
-          [ "$KIT" = authkit ] || python -m pip install -e '../authkit[fastapi]'
-          python -m pip install -e '.[fastapi,test]' build
-          ruff check src tests
-          python -m pytest -q
-      - name: Build
-        working-directory: ${{ steps.tag.outputs.kit }}
-        run: |
-          python -m build --outdir ../dist
-          cd ../dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+          scripts/kit.sh build "$KIT" dist
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -65,7 +60,7 @@ jobs:
           path: dist/
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: "dist/*.whl, dist/*.tar.gz"
+          subject-path: "dist/*.whl, dist/*.tar.gz, dist/*.tgz"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

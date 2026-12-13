@@ -17,12 +17,13 @@ jobs:
         with:
           python-version: "3.13"
       - run: python tests/check_floor.py
-  authkit:
+  kit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: authkit
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [authkit, langkit, coachkit, designkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,23 +31,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -e '.[test]'
-      - run: ruff check src tests
-      - run: python -m pytest -q
-  langkit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: langkit
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      # The authkit beside it, not a published one: a kit is tested with its siblings' source.
-      - run: python -m pip install -e '../authkit[fastapi]' -e '.[fastapi,test]'
-      - run: ruff check src tests examples
-      - run: python -m pytest -q
+      # The runner's own Node (vite needs 20.19 or 22.12 and up).
+      - run: node --version
+      - run: python -m pip install ruff
+      - run: scripts/kit.sh test "$KIT"
+        env:
+          KIT: ${{ matrix.kit }}
