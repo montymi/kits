@@ -57,8 +57,11 @@ class TestVerify:
     def test_a_single_string_audience_is_the_same(self, cfg, idp):
         assert verify(cfg, idp, access_token(idp, aud=PROJECT)).subject == "user-1"
 
-    @pytest.mark.parametrize("aud", [[PROJECT, OTHER_APP], [OTHER_APP], [CLIENT_ID, PROJECT]],
-                             ids=["also-another-app", "another-app", "id-token-shaped"])
+    @pytest.mark.parametrize(
+        "aud",
+        [[PROJECT, OTHER_APP], [OTHER_APP], [CLIENT_ID, PROJECT]],
+        ids=["also-another-app", "another-app", "id-token-shaped"],
+    )
     def test_i1_any_audience_but_exactly_this_app_is_refused(self, cfg, idp, aud):
         with pytest.raises(SignInFailed):
             verify(cfg, idp, access_token(idp, aud=aud))
@@ -88,15 +91,20 @@ class TestVerify:
 
     def test_a_token_signed_by_another_key_is_refused(self, cfg, idp):
         stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        forged = jwt.encode(jwt.decode(access_token(idp), options={"verify_signature": False}),
-                            stranger, algorithm="RS256")
+        forged = jwt.encode(
+            jwt.decode(access_token(idp), options={"verify_signature": False}),
+            stranger,
+            algorithm="RS256",
+        )
         with pytest.raises(SignInFailed):
             verify(cfg, idp, forged)
 
     def test_a_symmetric_or_unsigned_token_is_refused(self, cfg, idp):
         claims = jwt.decode(access_token(idp), options={"verify_signature": False})
-        for token in (jwt.encode(claims, "x" * 32, algorithm="HS256"),
-                      jwt.encode(claims, None, algorithm="none")):
+        for token in (
+            jwt.encode(claims, "x" * 32, algorithm="HS256"),
+            jwt.encode(claims, None, algorithm="none"),
+        ):
             with pytest.raises(SignInFailed):
                 verify(cfg, idp, token)
 
@@ -141,8 +149,12 @@ class TestRequireBearer:
         assert client.post("/run", headers={"Authorization": f"Bearer {token}"}).status_code == 403
 
     def test_it_counts_as_a_guard(self, client):
-        assert unguarded_routes(self.app, public=["/openapi.json", "/docs", "/docs/oauth2-redirect",
-                                                   "/redoc"]) == []
+        assert (
+            unguarded_routes(
+                self.app, public=["/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"]
+            )
+            == []
+        )
 
     def test_an_apps_own_combined_guard_can_be_marked(self, cfg, idp):
         from authkit.fastapi import mark

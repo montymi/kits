@@ -91,6 +91,25 @@ app signs people in on its next try, with no redeploy.
 | MCP connector token refresh | `confirm_access(cfg, subject, stored_refresh_token)`; store the rotated `refresh_token` it returns (one renewal per person at a time); on `SignInFailed` revoke the connector's tokens. |
 | `POST /api/auth/backchannel-logout` | `logout_notice(cfg, form["logout_token"])`; end sessions matching `session_id` (or all of `subject`); 200. `SignInFailed` → 400. |
 
+### The five routes, written once (`authkit.sessions`)
+
+A FastAPI app need not write the table above. `BrowserSessions` is those routes, the cookie, the
+hashed-token session and the renewal, for any store with four methods (`web_session`,
+`start_web_session`, `renew_web_session`, `end_web_sessions`; see `SessionStore`):
+
+```python
+from authkit.sessions import BrowserSessions
+
+sessions = BrowserSessions(app="docs", config=auth_config, store=get_store,
+                           secure_cookies=True, dev_subject=lambda: None)
+app.include_router(sessions.router)                       # /api/auth/{me,start,callback,...}
+Reader = Annotated[str, Depends(sessions.current)]        # 401 without a session
+MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a guest
+```
+
+`current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
+`<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
+
 Guard routes with `authkit.fastapi.require(PLAYER, current_identity)`, and add to the app's
 tests:
 

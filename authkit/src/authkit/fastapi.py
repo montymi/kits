@@ -68,8 +68,11 @@ def require_bearer(
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in.", challenge)
         try:
             bearer = verify_access_token(
-                cfg, token.strip(), keys or jwks_keys(cfg.provider.jwks_uri),
-                clients=clients, max_lifetime_s=max_lifetime_s,
+                cfg,
+                token.strip(),
+                keys or jwks_keys(cfg.provider.jwks_uri),
+                clients=clients,
+                max_lifetime_s=max_lifetime_s,
             )
         except SignInFailed:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in.", challenge) from None

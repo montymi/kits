@@ -6,7 +6,8 @@ offered as they are, with no support; see [SECURITY.md](SECURITY.md) to report a
 
 | Kit | Package | What it does |
 |---|---|---|
-| [authkit](authkit/) | `montymi-authkit` | Sign-in and role checks against the network's identity provider |
+| [authkit](authkit/) | `montymi-authkit` | Sign-in, browser sessions and role checks against the network's identity provider |
+| [langkit](langkit/) | `montymi-langkit` | The language contract: grammar, check, run, versions and idempotency |
 
 ## Installing
 

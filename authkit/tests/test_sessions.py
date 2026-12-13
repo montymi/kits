@@ -1,0 +1,258 @@
+"""Browser sessions end to end: the routes, the cookie, renewal and logout notices."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from conftest import ISSUER
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
+
+from authkit import RENEW_AFTER_S
+from authkit.fastapi import unguarded_routes
+from authkit.sessions import BrowserSessions, hash_token
+
+
+@dataclass
+class Row:
+    token_hash: str
+    subject: str
+    roles: frozenset[str]
+    session_id: str | None
+    refresh_token: str | None
+    renewed_at: float
+
+
+class Memory:
+    """The smallest SessionStore: a dict."""
+
+    def __init__(self):
+        self.rows: dict[str, Row] = {}
+
+    def web_session(self, token_hash):
+        return self.rows.get(token_hash)
+
+    def start_web_session(self, token_hash, subject, roles, session_id, refresh_token):
+        self.rows[token_hash] = Row(
+            token_hash, subject, roles, session_id, refresh_token, time.time()
+        )
+
+    def renew_web_session(self, token_hash, roles, refresh_token):
+        row = self.rows[token_hash]
+        row.roles, row.refresh_token, row.renewed_at = roles, refresh_token, time.time()
+
+    def end_web_sessions(self, *, token_hash=None, subject=None, session_id=None):
+        gone = [
+            h
+            for h, r in self.rows.items()
+            if h == token_hash or r.subject == subject or r.session_id == session_id
+        ]
+        for h in gone:
+            del self.rows[h]
+        return len(gone)
+
+
+@pytest.fixture
+def store():
+    return Memory()
+
+
+@pytest.fixture
+def sessions(cfg, idp, store):
+    return BrowserSessions(
+        app="chess", config=lambda: cfg, store=lambda: store, http=idp.http, keys=idp.keys
+    )
+
+
+@pytest.fixture
+def client(sessions):
+    app = FastAPI()
+    app.include_router(sessions.router)
+
+    @app.get("/private")
+    def private(who: str = Depends(sessions.current)):
+        return {"who": who}
+
+    @app.get("/either")
+    def either(who: str | None = Depends(sessions.optional)):
+        return {"who": who}
+
+    return TestClient(app, base_url="https://chess.test", follow_redirects=False)
+
+
+def sign_in(client, idp, return_to="/library"):
+    begun = client.get("/api/auth/start", params={"return_to": return_to})
+    assert begun.status_code == 303
+    query = {k: v[0] for k, v in parse_qs(urlsplit(begun.headers["location"]).query).items()}
+    idp.sent_nonce = query["nonce"]
+    return client.get("/api/auth/callback", params={"code": "good-code", "state": query["state"]})
+
+
+class TestSignIn:
+    def test_a_guest_is_refused_where_sign_in_is_needed_and_known_where_it_is_not(self, client):
+        assert client.get("/private").status_code == 401
+        assert client.get("/either").json() == {"who": None}
+        assert client.get("/api/auth/me").json() == {
+            "signed_in": False,
+            "dev": False,
+            "can_sign_in": True,
+            "ended": None,
+        }
+
+    def test_start_sets_a_login_cookie_scoped_to_the_auth_routes(self, client):
+        response = client.get("/api/auth/start")
+        assert response.headers["location"].startswith(f"{ISSUER}/oauth/v2/authorize")
+        cookie = response.headers["set-cookie"]
+        assert "chess_login=" in cookie and "Path=/api/auth" in cookie
+        assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
+
+    def test_a_person_signs_in_and_is_known_afterwards(self, client, idp, store):
+        done = sign_in(client, idp)
+        assert done.status_code == 303 and done.headers["location"] == "/library"
+        assert "chess_session=" in done.headers["set-cookie"]
+        assert client.get("/private").json() == {"who": "user-1"}
+        assert client.get("/api/auth/me").json()["subject"] == "user-1"
+        # Only the hash of the token is kept, never the token.
+        token = client.cookies["chess_session"]
+        assert list(store.rows) == [hash_token(token)] and token not in store.rows
+
+    def test_a_failed_sign_in_lands_on_the_failure_page_with_no_session(self, client, idp, store):
+        client.get("/api/auth/start")
+        done = client.get("/api/auth/callback", params={"code": "x", "state": "wrong"})
+        assert done.headers["location"] == "/?signin=failed"
+        assert store.rows == {} and "chess_session" not in client.cookies
+
+    def test_a_refusal_names_its_kind_in_the_redirect(self, client, idp):
+        idp.roles = {}  # signs in, but holds no role here
+        assert sign_in(client, idp).headers["location"] == "/?signin=no_role"
+
+    def test_logout_ends_the_session(self, client, idp, store):
+        sign_in(client, idp)
+        out = client.post("/api/auth/logout")
+        assert out.status_code == 303 and store.rows == {}
+        assert client.get("/private").status_code == 401
+
+    def test_sign_in_that_is_off_says_so(self, store):
+        off = BrowserSessions(app="chess", config=lambda: None, store=lambda: store)
+        app = FastAPI()
+        app.include_router(off.router)
+        c = TestClient(app, follow_redirects=False)
+        assert c.get("/api/auth/start").status_code == 503
+        assert c.get("/api/auth/me").json()["can_sign_in"] is False
+
+
+class TestRenewal:
+    def _age(self, store):
+        for row in store.rows.values():
+            row.renewed_at = time.time() - RENEW_AFTER_S - 1
+
+    def test_roles_are_confirmed_again_when_due(self, client, idp, store):
+        sign_in(client, idp)
+        self._age(store)
+        assert client.get("/private").json() == {"who": "user-1"}
+        assert idp.requests[-1]["form"]["grant_type"] == "refresh_token"
+        assert next(iter(store.rows.values())).refresh_token == "rt-2"
+
+    def test_a_refusal_at_renewal_ends_the_session(self, client, idp, store):
+        sign_in(client, idp)
+        self._age(store)
+        idp.status = 400
+        assert client.get("/private").status_code == 401
+        assert store.rows == {}
+
+    def test_a_removed_role_ends_access_and_says_so_once(self, client, idp, store):
+        sign_in(client, idp)
+        self._age(store)
+        idp.roles = {}
+        assert client.get("/private").status_code == 401
+        idp.roles = {"player": {"org-1": "players.auth.test"}}
+        sign_in(client, idp)
+        self._age(store)
+        idp.roles = {}
+        assert client.get("/api/auth/me").json()["ended"] == "removed"
+        assert client.get("/api/auth/me").json()["ended"] is None
+
+    def test_a_session_that_ran_out_says_expired(self, client, idp, store):
+        sign_in(client, idp)
+        self._age(store)
+        idp.status = 400
+        assert client.get("/api/auth/me").json()["ended"] == "expired"
+
+
+class TestDev:
+    def test_a_dev_subject_stands_in_and_wins(self, cfg, store):
+        s = BrowserSessions(
+            app="chess", config=lambda: cfg, store=lambda: store, dev_subject=lambda: "dev"
+        )
+        app = FastAPI()
+        app.include_router(s.router)
+
+        @app.get("/private")
+        def private(who: str = Depends(s.current)):
+            return {"who": who}
+
+        c = TestClient(app)
+        assert c.get("/private").json() == {"who": "dev"}
+        assert c.get("/api/auth/me").json() == {
+            "signed_in": True,
+            "dev": True,
+            "can_sign_in": False,
+            "ended": None,
+        }
+
+
+class TestMeExtra:
+    def test_the_app_adds_its_own_fields(self, cfg, idp, store):
+        s = BrowserSessions(
+            app="chess",
+            config=lambda: cfg,
+            store=lambda: store,
+            http=idp.http,
+            keys=idp.keys,
+            me_extra=lambda who: {"reviewer": who == "user-1"},
+        )
+        app = FastAPI()
+        app.include_router(s.router)
+        c = TestClient(app, base_url="https://chess.test", follow_redirects=False)
+        assert c.get("/api/auth/me").json()["reviewer"] is False
+        sign_in(c, idp)
+        assert c.get("/api/auth/me").json()["reviewer"] is True
+
+
+class TestMessages:
+    def test_me_carries_the_messages_worded_for_the_app(self, cfg, store):
+        s = BrowserSessions(
+            app="chess",
+            config=lambda: cfg,
+            store=lambda: store,
+            app_name="Chess",
+            request_access_url="https://charon.test/request?app=chess",
+        )
+        app = FastAPI()
+        app.include_router(s.router)
+        found = TestClient(app).get("/api/auth/me").json()
+        assert "Chess" in found["messages"]["no_role"]["title"]
+        assert found["request_access"] == "https://charon.test/request?app=chess"
+
+
+class TestGuards:
+    def test_current_counts_as_a_role_check(self, sessions):
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        app.include_router(sessions.router)
+
+        @app.get("/private")
+        def private(who: str = Depends(sessions.current)):
+            return who
+
+        @app.get("/open")
+        def open_():
+            return "x"
+
+        # The auth routes are public on purpose; /open forgot its guard.
+        public = {
+            f"/api/auth/{p}" for p in ("me", "start", "callback", "logout", "backchannel-logout")
+        }
+        assert unguarded_routes(app, public) == ["/open"]
