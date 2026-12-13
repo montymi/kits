@@ -20,6 +20,18 @@ jobs:
   kit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # langkit's key store is tested on Postgres as well as SQLite (tests/test_keys.py); the
+    # service is cheap, so every leg has it and only langkit's tests read the URL.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      LANGKIT_TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/postgres
     strategy:
       fail-fast: false
       matrix:
