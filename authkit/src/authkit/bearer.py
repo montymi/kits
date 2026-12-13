@@ -96,8 +96,11 @@ def verify_access_token(
         raise refuse("audience_not_exactly_this_app")
     if claims.get("client_id") not in trusted:
         raise refuse("untrusted_client")
-    lifetime = claims["exp"] - claims["iat"] if all(
-        isinstance(claims[k], int) for k in ("exp", "iat")) else None
+    lifetime = (
+        claims["exp"] - claims["iat"]
+        if all(isinstance(claims[k], int) for k in ("exp", "iat"))
+        else None
+    )
     if lifetime is None or lifetime > max_lifetime_s:
         raise refuse("lifetime_too_long", lifetime=lifetime)
     if not isinstance(claims["sub"], str) or not claims["sub"]:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "montymi-authkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Sign-in and role checks against the central auth service, for every app."
 requires-python = ">=3.11"
 license = "MIT"
@@ -20,8 +20,8 @@ Source = "https://github.com/montymi/kits/tree/main/authkit"
 Security = "https://github.com/montymi/kits/blob/main/SECURITY.md"
 
 [project.optional-dependencies]
-fastapi = ["fastapi>=0.110"]
-test = ["pytest>=8", "fastapi>=0.110", "ruff>=0.6"]
+fastapi = ["fastapi>=0.110", "python-multipart>=0.0.9"]
+test = ["pytest>=8", "fastapi>=0.110", "python-multipart>=0.0.9", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

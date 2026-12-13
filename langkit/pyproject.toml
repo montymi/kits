@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "montymi-langkit"
+version = "0.4.0"
+description = "The montymi language contract (docs/contracts/language.md), for every app."
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = []
+
+[project.optional-dependencies]
+fastapi = ["montymi-authkit[fastapi]>=0.3.0", "pydantic>=2.7"]
+test = ["pytest>=8", "ruff>=0.6", "fastapi>=0.110", "pydantic>=2.7", "python-multipart>=0.0.9", "sqlalchemy>=2,<3", "psycopg[binary]>=3.2,<4"]
+
+[project.urls]
+Source = "https://github.com/montymi/kits/tree/main/langkit"
+Security = "https://github.com/montymi/kits/blob/main/SECURITY.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+langkit = ["fixtures/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

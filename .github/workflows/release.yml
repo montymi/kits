@@ -32,8 +32,12 @@ jobs:
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
       - name: Test
         working-directory: ${{ steps.tag.outputs.kit }}
+        env:
+          KIT: ${{ steps.tag.outputs.kit }}
         run: |
-          python -m pip install -e '.[test]' build
+          # A kit is released with its siblings' source beside it, not a published copy.
+          [ "$KIT" = authkit ] || python -m pip install -e '../authkit[fastapi]'
+          python -m pip install -e '.[fastapi,test]' build
           ruff check src tests
           python -m pytest -q
       - name: Build
