@@ -1,0 +1,12 @@
+# What the reference app and its contract tests need, by name. `uv pip compile requirements.in
+#   --generate-hashes --python-version 3.13 -o requirements.txt` turns this into requirements.txt,
+# which pins every package with its hash, as the real apps do. The kit lines below are the
+# last RELEASES; scripts/template.sh swaps in a candidate wheel before a release is approved
+# (scripts/pin_candidate.py), and bump these lines when a kit is released.
+fastapi>=0.111
+uvicorn>=0.30
+httpx>=0.27
+python-multipart>=0.0.9
+pytest>=8
+montymi-authkit[fastapi] @ https://github.com/montymi/kits/releases/download/authkit-v0.3.1/montymi_authkit-0.3.1-py3-none-any.whl --hash=sha256:7aaf9fcd808adee399421d476802012396ccd8b1e34fa4329f125884d64040dd
+montymi-langkit[fastapi] @ https://github.com/montymi/kits/releases/download/langkit-v0.4.0/montymi_langkit-0.4.0-py3-none-any.whl --hash=sha256:c98b8553e00e6e241287afd312da7021b6f8e3c7206189a795e81bfabcc16f7f
