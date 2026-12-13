@@ -8,6 +8,8 @@ offered as they are, with no support; see [SECURITY.md](SECURITY.md) to report a
 |---|---|---|
 | [authkit](authkit/) | `montymi-authkit` | Sign-in, browser sessions and role checks against the network's identity provider |
 | [langkit](langkit/) | `montymi-langkit` | The language contract: grammar, check, run, versions and idempotency |
+| [coachkit](coachkit/) | `montymi-coachkit`, `@montymi/coachkit` | A coach for any skill: spaced practice, training blocks, a daily plan, a push reminder; server and screens |
+| [designkit](designkit/) | `@montymi/designkit` | The design system: tokens, a Tailwind preset, the component library |
 
 ## Installing
 
@@ -19,10 +21,20 @@ can't change under you:
 montymi-authkit @ https://github.com/montymi/kits/releases/download/authkit-v0.2.0/montymi_authkit-0.2.0-py3-none-any.whl --hash=sha256:<from SHA256SUMS>
 ```
 
-Check the provenance with `gh attestation verify <wheel> --repo montymi/kits`.
+A browser kit is an npm tarball on the same release. Name its URL in `package.json`; `npm install`
+records the tarball's integrity hash in `package-lock.json`, and `npm ci` refuses a file that no
+longer matches it:
+
+```json
+"@montymi/designkit": "https://github.com/montymi/kits/releases/download/designkit-v0.1.0/montymi-designkit-0.1.0.tgz"
+```
+
+Compare it with `SHA256SUMS` when you first add it. Check the provenance with
+`gh attestation verify <wheel or tarball> --repo montymi/kits`.
 
 ## Releasing
 
-Push a tag `<kit>-v<version>` matching the kit's `pyproject.toml`. The release workflow tests
-and builds it, then waits for the owner's approval (the `release` environment) before it
+Push a tag `<kit>-v<version>` matching the kit's `pyproject.toml` and `package.json` (coachkit has
+both and they must agree). `scripts/kit.sh check|test|build <kit>` is what CI and the release run,
+so you can run them yourself. The release workflow tests and builds it, then waits for the owner's approval (the `release` environment) before it
 attests the files and publishes the release.

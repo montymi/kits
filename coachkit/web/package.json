@@ -1,0 +1,51 @@
+{
+  "name": "@montymi/coachkit",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The coach's screens and client for any domain: the browser half of montymi-coachkit.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/montymi/kits.git",
+    "directory": "coachkit/web"
+  },
+  "exports": {
+    ".": "./src/host.ts",
+    "./api": "./src/api.ts",
+    "./host": "./src/host.ts",
+    "./reminder": "./src/reminder.ts",
+    "./DayCard": "./src/DayCard.tsx",
+    "./BlockVerdict": "./src/BlockVerdict.tsx",
+    "./TrendLine": "./src/TrendLine.tsx",
+    "./ReminderSetting": "./src/ReminderSetting.tsx"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@montymi/designkit": "*",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@montymi/designkit": "file:../../designkit",
+    "@testing-library/jest-dom": "^6.4.8",
+    "@testing-library/react": "^15.0.7",
+    "@testing-library/user-event": "^14.5.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^6.0.2",
+    "jsdom": "^24.1.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.4.0",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.8"
+  }
+}

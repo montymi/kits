@@ -1,0 +1,137 @@
+/* ------------------------------------------------------------------ *
+ * The montymi design system: tokens, the page's base, type, buttons.
+ *
+ * An app imports this first thing in its own stylesheet, before its
+ * `@tailwind` directives, and adds `tailwind-preset.js` to its Tailwind
+ * config. Screens then use the semantic names (`bg-surface`, `text-muted`,
+ * `bg-good`...), never palette shades. See docs/design-system.md.
+ * Nothing here names an app: anything one app needs lives in its own CSS.
+ * ------------------------------------------------------------------ */
+
+/* prettier-ignore */
+:root {
+  /* Design tokens: the one place the colours are decided. Space-separated RGB so Tailwind's
+   * opacity modifiers work (`bg-ink/5`). */
+  /* Values: the montymi design system's Board theme (its dark ground). */
+  --c-surface: 18 20 17; /* paper: the page */
+  --c-raised: 27 30 26; /* paper-raised: cards on the page */
+  --c-inset: 12 14 11; /* paper-sunken: wells inside a card */
+  --c-line: 46 50 44; /* rule: borders and rules */
+  --c-line-strong: 107 111 102; /* rule-strong: what you type into or click */
+  --c-ink: 237 233 223; /* ink: body text */
+  --c-ink-soft: 211 207 196; /* secondary emphasis */
+  --c-muted: 163 163 152; /* ink-muted: notes and labels, AA on every paper */
+  --c-accent: 127 196 160; /* pitch: the one call to action */
+  --c-accent-soft: 169 217 190;
+  --c-on-accent: 12 26 19; /* on-pitch: text on an accent fill */
+  --c-good: 127 196 160; /* progress, wins: pitch */
+  --c-bad: 240 138 108; /* losses, errors, the coach's red pen: markup */
+  --c-on-markup: 26 11 6;
+  --c-warn: 217 180 90; /* costs, mistakes: highlight */
+  --c-time: 143 179 194; /* anything about time: slate */
+  --c-grid: 31 35 30; /* graph-paper lines */
+  --shadow-float: 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* The page: dark, full height, never scrolling sideways. In @layer base so utilities win. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* Nothing on a page is meant to scroll it sideways; anything wider than the viewport is a
+     bug to fix at its source. This is the backstop. */
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    margin: 0;
+    background-color: rgb(var(--c-surface));
+    color: rgb(var(--c-ink));
+    /* IBM Plex Sans is all of the UI; Newsreader is kept for page titles (font-display). */
+    font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-kerning: normal;
+    accent-color: rgb(var(--c-accent));
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* The highlighter stroke. */
+  ::selection {
+    background-color: rgb(var(--c-warn));
+    color: rgb(var(--c-surface));
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5;
+  }
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-soft;
+  }
+  .btn-secondary {
+    @apply text-ink ring-1 ring-inset ring-line-strong hover:bg-inset;
+  }
+  .btn-quiet {
+    @apply font-medium text-ink-soft hover:bg-ink/5 hover:text-ink;
+  }
+  .screen-title {
+    @apply font-display text-[1.75rem] font-medium leading-tight text-ink;
+  }
+  .section-title {
+    @apply font-display text-[1.3125rem] font-medium leading-snug text-ink;
+  }
+  .section-title-sm {
+    @apply font-sans text-base font-semibold leading-snug text-ink-soft;
+  }
+
+  /* Every number a person compares is set in mono, with tabular figures. */
+  .tabular-nums {
+    font-family: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+
+  /* The kicker: an uppercase mono label above a title or a number. */
+  .kicker {
+    @apply font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted;
+  }
+
+  /* The graph-paper field: 24px squares of `grid` lines, behind heroes, empty states and
+   * charts, never behind body text. */
+  .graph-paper {
+    background-color: rgb(var(--c-surface));
+    background-image:
+      linear-gradient(rgb(var(--c-grid)) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--c-grid)) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Room for the notch, home indicator and rounded corners of a phone with a screen inset, on
+   * every screen's root container in place of a plain `p-*`. Needs `viewport-fit=cover` in
+   * the page's viewport meta, or every inset is 0 and this is plain padding.
+   * `--safe-area-pad` is the base padding (0.5rem): set it with `[--safe-area-pad:1rem]`,
+   * per breakpoint if needed (`sm:[--safe-area-pad:1.5rem]`). */
+  .safe-area-shell {
+    --safe-area-pad: 0.5rem;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--safe-area-pad))
+      calc(env(safe-area-inset-right, 0px) + var(--safe-area-pad))
+      calc(env(safe-area-inset-bottom, 0px) + var(--safe-area-pad))
+      calc(env(safe-area-inset-left, 0px) + var(--safe-area-pad));
+  }
+}
