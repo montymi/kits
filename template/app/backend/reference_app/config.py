@@ -20,6 +20,8 @@ GATEWAY_CLIENTS = tuple(
     c.strip() for c in _env("GATEWAY_CLIENTS").split(",") if c.strip()
 )
 DB_PATH = _env("APP_DB", "app.db")
+# The built frontend (template/app/frontend/dist), served at / when set. The API stays under /api.
+FRONTEND_DIST = _env("APP_FRONTEND_DIST")
 # Cookies need https; only a local http run turns this off.
 SECURE_COOKIES = _env("APP_INSECURE_COOKIES") != "1"
 # Stands in for sign-in on a developer's machine. Never set it in a deployment.

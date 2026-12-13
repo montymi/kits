@@ -21,6 +21,8 @@ template/
 | langkit grammar, check, run; a write bound to a version; an idempotency key | `language.py` | `test_language.py` |
 | `langkit.conformance` (the contract's own checks) | run over the served grammar | `test_language.py` |
 | `unguarded_routes`, `mark` | `language.py`, `test_guards.py` | `test_guards.py` |
+| designkit: tokens, the Tailwind preset, `Button`, `Note`, `Section` | `app/frontend` | `test_frontend.py`, and the frontend's own `App.test.tsx` |
+| designkit's classes reach the built CSS (Tailwind must read the package) | `tailwind.config.js` | `test_frontend.py` |
 
 `contract/fake_idp.py` is the auth service: a local HTTP server that does discovery, the authorize
 redirect, PKCE, the token endpoint, a refresh and the JWKS. Offline, deterministic, over the wire.
@@ -33,7 +35,10 @@ scripts/template.sh artifacts dist          # the wheels a release just built (t
 scripts/template.sh released authkit 0.3.1  # what was published (the check right after)
 ```
 
-The tests do not know how the kits were installed, which is the point.
+The backend installs from its hash lock; the frontend (`app/frontend`, Vite, React and Tailwind on
+`@montymi/designkit`) is built and its own tests run against the installed kit, and the contract
+tests then drive both, served together, over HTTP. The tests do not know how the kits were
+installed, which is the point.
 
 - **`source`** is fast and catches API breaks.
 - **`artifacts`** installs the wheels a release just built from the app's hash lock
@@ -42,8 +47,9 @@ The tests do not know how the kits were installed, which is the point.
   (`scripts/check_wheel.py`): a source install sees all of them, so a data file the build left out
   passes every other test and breaks only the apps that install the release. It runs in the release
   workflow before the approval is requested, so you approve only a release that already works in an
-  app. A browser-only kit (designkit) builds no wheel; the app is then checked against the last
-  releases.
+  app. For an npm kit (designkit) `scripts/check_tarball.py` checks the same of the tarball: every
+  source file shipped, and every `exports` entry points at a file that is in it. A kit with no wheel
+  (designkit) leaves the backend on the last releases, and the other way round.
 - **`released`** downloads the published wheel, checks it against the release's `SHA256SUMS` and its
   build attestation, and runs the same tests. It cannot stop a release that is already out, so a
   failure is an alarm.
@@ -63,10 +69,15 @@ kits stay at the last release the lock names.
   the owner's review (`.github/CODEOWNERS`): a test that changes with the code it checks can always pass.
 - A test is only worth keeping if breaking the kit fails it. Break a kit on purpose and see:
   logout that does not end the session, an `email` scope, an idempotency key that replays nothing,
-  package data left out of a wheel, a built wheel whose logout ends nothing. Each is caught today.
+  package data left out of a wheel, a built wheel whose logout ends nothing, the kit left out of
+  Tailwind's `content`, the tokens import dropped, an `exports` entry pointing at nothing, a
+  packaged `Button` that loses its classes. Each is caught today.
   The first one found a weak test (the browser's own cookie jar hid the bug). Test in a fresh
   virtualenv: pip does not reinstall a package whose version is already there, so a reused one hides
   a broken wheel.
+
+Not yet exercised: coachkit's screens and Python (the reference app has no coach), a real browser
+(the tests read the built files and the served page, not a rendered one), and the Docker image.
 
 ## Start a new app
 

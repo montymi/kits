@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from authkit import kits
@@ -50,3 +52,9 @@ app.include_router(api)
 app.include_router(auth.router)
 app.include_router(language.router)
 app.include_router(kits.router)  # what Hades reads daily to check the running kits
+
+# The page itself, last, so no route above is shadowed. Public: it holds no one's data.
+if config.FRONTEND_DIST and Path(config.FRONTEND_DIST).is_dir():
+    app.mount(
+        "/", StaticFiles(directory=config.FRONTEND_DIST, html=True), name="frontend"
+    )

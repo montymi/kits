@@ -107,3 +107,70 @@ def test_caches_and_egg_info_are_not_source(tmp_path):
     )
     built = wheel(tmp_path, "pkg-1-py3-none-any.whl", {"pkg/__init__.py": ""})
     assert check_wheel.missing(root, built) == []
+
+
+# --- check_tarball: an npm kit's tarball -------------------------------------------------------
+
+import io
+import json
+import tarfile
+
+import check_tarball
+
+
+def tarball(tmp_path, files, exports):
+    path = tmp_path / "kit-1.0.0.tgz"
+    members = {"package.json": json.dumps({"name": "kit", "exports": exports}), **files}
+    with tarfile.open(path, "w:gz") as tar:
+        for name, text in members.items():
+            data = text.encode()
+            info = tarfile.TarInfo(f"package/{name}")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return path
+
+
+def npm_kit(tmp_path, files):
+    root = tmp_path / "pkg"
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    return root
+
+
+def test_a_tarball_with_every_source_file_and_export_passes(tmp_path):
+    root = npm_kit(tmp_path, {"src/index.tsx": "x", "src/tokens.css": "y"})
+    built = tarball(
+        tmp_path,
+        {"src/index.tsx": "x", "src/tokens.css": "y"},
+        {".": "./src/index.tsx", "./tokens.css": "./src/tokens.css"},
+    )
+    assert check_tarball.problems(root, built) == []
+
+
+def test_a_source_file_npm_pack_left_out_is_found(tmp_path):
+    root = npm_kit(tmp_path, {"src/index.tsx": "x", "src/tokens.css": "y"})
+    built = tarball(tmp_path, {"src/index.tsx": "x"}, {".": "./src/index.tsx"})
+    assert check_tarball.problems(root, built) == ["the tarball lacks src/tokens.css"]
+
+
+def test_an_export_that_points_at_nothing_is_found(tmp_path):
+    root = npm_kit(tmp_path, {"src/index.tsx": "x"})
+    built = tarball(
+        tmp_path,
+        {"src/index.tsx": "x"},
+        {".": "./src/index.tsx", "./preset": "./src/preset.js"},
+    )
+    assert check_tarball.problems(root, built) == [
+        "exports names ./src/preset.js, which is not in the tarball"
+    ]
+
+
+def test_nested_export_conditions_are_followed(tmp_path):
+    root = npm_kit(tmp_path, {"src/index.tsx": "x"})
+    built = tarball(
+        tmp_path,
+        {"src/index.tsx": "x"},
+        {".": {"import": "./src/index.tsx", "types": "./src/missing.d.ts"}},
+    )
+    assert len(check_tarball.problems(root, built)) == 1
