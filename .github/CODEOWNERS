@@ -1,0 +1,3 @@
+# The contract tests are the kits' promises; a pull request that changes a kit and the tests that
+# hold it together needs the owner.
+/template/contract/ @montymi
