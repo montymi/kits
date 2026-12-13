@@ -110,6 +110,13 @@ MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a g
 `current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
 `<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
 
+### Say which kits run (`authkit.kits`)
+
+Hades reads `/.well-known/montymi/kits.json` from every app and checks it against the network's
+floor (see the `kits` contract in Charon). `app.include_router(authkit.kits.router)` serves it,
+public, from what is installed: `{"montymi": 1, "kits": {"authkit": "0.3.1", ...}}`. List the path
+among the public paths in the app's `unguarded_routes` test.
+
 Guard routes with `authkit.fastapi.require(PLAYER, current_identity)`, and add to the app's
 tests:
 
