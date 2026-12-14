@@ -1,6 +1,6 @@
 # authkit
 
-Package `montymi-authkit`, imported as `authkit`. Install a release by URL with its hash (see the
+Package `montymi-authkit`, imported as `authkit`. A TypeScript half (`@montymi/authkit`, in [web/](web/)) is released with it, under the same version. Install a release by URL with its hash (see the
 [repository README](../README.md#installing)).
 
 How every app signs people in through the central auth service (Zitadel). The only way an
