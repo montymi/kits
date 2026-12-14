@@ -39,7 +39,9 @@ case "$cmd" in
   build)
     out="$(mkdir -p "${3:?an output folder}" && cd "$3" && pwd)"
     [ -z "$py" ] || (cd "$py" && python -m pip install -q build && python -m build --outdir "$out")
-    [ -z "$web" ] || (cd "$web" && npm pack --silent --pack-destination "$out")
+    # npm pack runs the package's prepack (a TypeScript kit builds its JavaScript there), so its
+    # dependencies must be installed first.
+    [ -z "$web" ] || (cd "$web" && npm ci --silent --no-audit --no-fund && npm pack --silent --pack-destination "$out")
     ;;
   *) echo "check, test or build" >&2; exit 1 ;;
 esac

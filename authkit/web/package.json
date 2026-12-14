@@ -1,0 +1,62 @@
+{
+  "name": "@montymi/authkit",
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Sign-in against the montymi network for TypeScript: the OIDC flow, sessions, sealed cookies and the signed sign-in document. The same contract as the Python authkit, held to the same signed test vectors. Ships compiled JavaScript with types, so plain Node and any bundler can import it.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/montymi/kits.git",
+    "directory": "authkit/web"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./id": {
+      "types": "./dist/id.d.ts",
+      "default": "./dist/id.js"
+    },
+    "./oidc": {
+      "types": "./dist/oidc.d.ts",
+      "default": "./dist/oidc.js"
+    },
+    "./sealed": {
+      "types": "./dist/sealed.d.ts",
+      "default": "./dist/sealed.js"
+    },
+    "./sessions": {
+      "types": "./dist/sessions.d.ts",
+      "default": "./dist/sessions.js"
+    },
+    "./signin": {
+      "types": "./dist/signin.d.ts",
+      "default": "./dist/signin.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "smoke": "npm run build && node --input-type=module -e \"await import('./dist/index.js')\"",
+    "test": "vitest run && npm run smoke",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.8"
+  }
+}
