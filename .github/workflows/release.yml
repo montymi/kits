@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     outputs:
       kit: ${{ steps.tag.outputs.kit }}
       version: ${{ steps.tag.outputs.version }}
@@ -31,6 +31,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      # next-template pins Node 24; the consumer check runs it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - id: tag
         name: The tag names a kit and its exact version
         env:
@@ -63,6 +67,7 @@ jobs:
             echo "skipped=true" >> "$GITHUB_OUTPUT"
           else
             scripts/template.sh artifacts dist
+            scripts/consumer.sh dist
             echo "skipped=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
