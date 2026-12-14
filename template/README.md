@@ -22,7 +22,9 @@ template/
 | `langkit.conformance` (the contract's own checks) | run over the served grammar | `test_language.py` |
 | `unguarded_routes`, `mark` | `language.py`, `test_guards.py` | `test_guards.py` |
 | designkit: tokens, the Tailwind preset, `Button`, `Note`, `Section` | `app/frontend` | `test_frontend.py`, and the frontend's own `App.test.tsx` |
-| designkit's classes reach the built CSS (Tailwind must read the package) | `tailwind.config.js` | `test_frontend.py` |
+| designkit's and coachkit's classes reach the built CSS (Tailwind must read each package) | `tailwind.config.js` | `test_frontend.py` |
+| coachkit: a Domain, the day and the daily goal, the plan, a training block and its verdict | `domain.py` (a journal that coaches spelling), `coach.py` (the routes its screens call) | `test_coach.py` |
+| coachkit's screens (`DayCard`, `DailyGoalSetting`) fed by those routes | `app/frontend` | the frontend's `App.test.tsx`, `test_frontend.py` |
 
 `contract/fake_idp.py` is the auth service: a local HTTP server that does discovery, the authorize
 redirect, PKCE, the token endpoint, a refresh and the JWKS. Offline, deterministic, over the wire.
@@ -76,8 +78,8 @@ kits stay at the last release the lock names.
   virtualenv: pip does not reinstall a package whose version is already there, so a reused one hides
   a broken wheel.
 
-Not yet exercised: coachkit's screens and Python (the reference app has no coach), a real browser
-(the tests read the built files and the served page, not a rendered one), and the Docker image.
+Not yet exercised: coachkit's push reminder (`coachkit[push]`), a real browser (the tests read the
+built files and the served page, not a rendered one), and the Docker image.
 
 ## Start a new app
 

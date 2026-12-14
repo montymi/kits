@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 import httpx
+import pytest
 from conftest import FRONTEND
 
 # Utilities a class scan finds by name: a word-ish prefix and a token, nothing arbitrary.
@@ -18,10 +19,11 @@ UTILITY = re.compile(
 )
 
 
-def _kit_source() -> str:
-    kit = FRONTEND / "node_modules" / "@montymi" / "designkit" / "src" / "index.tsx"
-    assert kit.is_file(), "designkit is not installed in the frontend"
-    return kit.read_text()
+def _kit_source(kit: str) -> str:
+    """The installed package's own components, as the app's build sees them."""
+    src = FRONTEND / "node_modules" / "@montymi" / kit / "src"
+    assert src.is_dir(), f"{kit} is not installed in the frontend"
+    return "".join(p.read_text() for p in sorted(src.rglob("*.tsx")))
 
 
 def _classes(source: str) -> set[str]:
@@ -64,19 +66,23 @@ def test_the_kits_tokens_and_buttons_came_from_the_installed_package(
         assert needle in css, f"{needle} is not in the built stylesheet"
 
 
+@pytest.mark.parametrize("kit", ["designkit", "coachkit"])
 def test_tailwind_read_the_kit_so_its_own_classes_are_not_shipped_unstyled(
-    app_url, built_frontend
+    app_url, built_frontend, kit
 ):
-    """Classes spelled only inside the kit's components exist in the CSS iff the app's Tailwind
+    """Classes spelled only inside a kit's components exist in the CSS iff the app's Tailwind
     `content` lists the package: the one wiring mistake nothing else notices."""
     ours = "".join(p.read_text() for p in (FRONTEND / "src").rglob("*.tsx"))
-    only_the_kit = sorted(_classes(_kit_source()) - _classes(ours))
-    assert len(only_the_kit) >= 5, (
-        f"too few kit-only classes to mean anything: {only_the_kit}"
+    others = "".join(_kit_source(k) for k in ("designkit", "coachkit") if k != kit)
+    only_the_kit = sorted(
+        _classes(_kit_source(kit)) - _classes(ours) - _classes(others)
+    )
+    assert len(only_the_kit) >= 3, (
+        f"too few {kit}-only classes to mean anything: {only_the_kit}"
     )
     css = _css(app_url)
     absent = [c for c in only_the_kit if f".{c}" not in css]
-    assert absent == [], f"the kit's classes missing from the built CSS: {absent}"
+    assert absent == [], f"{kit}'s classes missing from the built CSS: {absent}"
 
 
 def test_the_page_script_carries_the_kits_components(app_url, built_frontend):
@@ -85,3 +91,4 @@ def test_the_page_script_carries_the_kits_components(app_url, built_frontend):
     assert script
     js = httpx.get(f"{app_url}{script.group(1)}", timeout=10).text
     assert "btn btn-" in js  # designkit's Button, bundled from the package
+    assert "today-plan" in js  # coachkit's DayCard, bundled from its package

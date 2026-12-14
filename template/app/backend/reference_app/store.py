@@ -11,6 +11,9 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 
+from coachkit.store import SCHEMA as COACH_SCHEMA
+from coachkit.store import CoachStore
+
 from langkit import SQLKeys
 
 Connect = Callable[[], AbstractContextManager[sqlite3.Connection]]
@@ -70,7 +73,9 @@ def sqlite_connect(path: str | os.PathLike[str]) -> Connect:
 
     with connect() as conn:
         # langkit keeps its idempotency keys in the app's database, beside the app's own tables.
-        conn.executescript(SCHEMA + SQLKeys.SCHEMA["sqlite"])
+        conn.executescript(
+            ";\n".join((SCHEMA, SQLKeys.SCHEMA["sqlite"], COACH_SCHEMA["sqlite"]))
+        )
         conn.commit()
     return connect
 
@@ -82,6 +87,7 @@ class Store:
     def __init__(self, connect: Connect) -> None:
         self._connect = connect
         self.connect = connect  # public for langkit's idempotency keys
+        self.coach = CoachStore(connect)  # coachkit's tables sit in the same database
 
     # --- notes -----------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from authkit import kits
-from reference_app import auth, config, language
+from reference_app import auth, coach, config, language
 from reference_app.auth import Reader
 from reference_app.store import MAX_BODY, Store, sqlite_connect
 
@@ -49,6 +49,7 @@ def health() -> dict[str, str]:
 
 
 app.include_router(api)
+app.include_router(coach.router)
 app.include_router(auth.router)
 app.include_router(language.router)
 app.include_router(kits.router)  # what Hades reads daily to check the running kits
