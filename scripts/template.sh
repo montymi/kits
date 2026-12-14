@@ -10,7 +10,8 @@
 #
 # The backend installs from the app's hash lock; the frontend is built and tested against the
 # installed kits, and the contract tests drive both, served together, over HTTP.
-# A kit that breaks an app breaks this first. Needs Python 3.11+, Node 20.19+ or 22.12+, and network.
+# `artifacts` and `released` also build the app into an image from the same kits and run the tests
+# again against the container. A kit that breaks an app breaks this first. Needs Python 3.11+, Node 20.19+ or 22.12+, and network.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 mode="${1:?source, artifacts or released}"
@@ -75,6 +76,37 @@ build_frontend() {
   export TEMPLATE_FRONTEND_DIST="$fe/dist"
 }
 
+# Build the reference app as an image from the same candidate kits (copied in as wheels, named by
+# the lock), with the frontend built above. The suite then runs again against the container.
+# Needs docker; TEMPLATE_IMAGE=0 skips it. Source mode has no built kits to put in an image.
+build_image() {
+  local dist="$1"
+  if [ "${TEMPLATE_IMAGE:-1}" = 0 ] || ! command -v docker >/dev/null; then
+    echo "template: no image built (docker missing or TEMPLATE_IMAGE=0)" >&2
+    return 0
+  fi
+  local ctx="$work/image"
+  mkdir -p "$ctx/wheels" "$ctx/backend"
+  cp "$app/pyproject.toml" "$ctx/backend/"
+  cp -r "$app/reference_app" "$ctx/backend/"
+  find "$ctx" -name __pycache__ -prune -exec rm -rf {} +
+  cp -r "$fe/dist" "$ctx/dist"
+  cp "$root/template/app/Dockerfile" "$ctx/Dockerfile"
+  shopt -s nullglob
+  local wheels=("$dist"/*.whl)
+  if [ ${#wheels[@]} -gt 0 ]; then
+    cp "${wheels[@]}" "$ctx/wheels/"
+    python3 "$root/scripts/pin_candidate.py" "$app/requirements.txt" --prefix /wheels "${wheels[@]}" \
+      > "$ctx/requirements.txt"
+  else
+    touch "$ctx/wheels/.keep"
+    cp "$app/requirements.txt" "$ctx/requirements.txt"
+  fi
+  docker build -q -t "$IMAGE_TAG" "$ctx" >/dev/null
+  export TEMPLATE_DOCKER_IMAGE="$IMAGE_TAG"
+}
+IMAGE_TAG="reference-app-template:$$"
+
 case "$mode" in
   source)
     $pip -e "$root/authkit[fastapi]" -e "$root/langkit[fastapi]" -e "$root/coachkit" -e "$app"
@@ -85,6 +117,7 @@ case "$mode" in
     shift
     install_candidate "$dist"
     build_frontend "$dist"
+    build_image "$dist"
     ;;
   released)
     kit="${1:?a kit}"; ver="${2:?a version}"
@@ -107,10 +140,18 @@ case "$mode" in
     done
     install_candidate "$work/dist"
     build_frontend "$work/dist"
+    build_image "$work/dist"
     ;;
   *) echo "source, artifacts or released" >&2; exit 1 ;;
 esac
 
 $pip pytest httpx
 cd "$root/template/contract"
-exec "$venv/bin/python" -m pytest -q -p no:cacheprovider "$@"
+status=0
+"$venv/bin/python" -m pytest -q -p no:cacheprovider "$@" || status=$?
+if [ -n "${TEMPLATE_DOCKER_IMAGE:-}" ]; then
+  echo "template: the same tests, the app running from the image" >&2
+  "$venv/bin/python" -m pytest -q -p no:cacheprovider "$@" || status=$?
+  docker rmi -f "$TEMPLATE_DOCKER_IMAGE" >/dev/null 2>&1 || true
+fi
+exit "$status"
