@@ -94,3 +94,13 @@ the built files and the served page, not a rendered one).
 
 Copy `app/` and rename `reference_app`. The Charon side (DNS, admission, the ids in `app-vars.sh`)
 stays in Charon's `scripts/new_app.py`.
+
+## An app we did not write for the gate
+
+The reference app is built to exercise the kits. `scripts/consumer.sh <dist>` is the other
+direction: it clones `montymi/next-template` (its own `main`), puts the candidate `@montymi/authkit`
+tarball into `node_modules` only, checks that is what got installed, then runs that app's
+typecheck, its plain-Node network tests and its `next build`. It runs in the `gate` job on every
+pull request and in the release gate before anyone approves. It catches an API a real app uses
+disappearing or changing; a removed check is the kit's own tests' job (the issue-pin and
+state-check mutations live in `authkit/web/tests`). Playwright's browser tests are not run.

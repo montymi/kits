@@ -97,3 +97,9 @@ jobs:
           for kit in authkit langkit coachkit designkit; do scripts/kit.sh build "$kit" dist; done
           ls dist
       - run: scripts/template.sh artifacts dist
+      # The other direction: a real app we did not write for the gate (next-template, on its own
+      # main) must still typecheck, pass its tests and build with the candidate authkit.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: scripts/consumer.sh dist

@@ -188,3 +188,33 @@ def test_nested_export_conditions_are_followed(tmp_path):
         {".": {"import": "./src/index.tsx", "types": "./src/missing.d.ts"}},
     )
     assert len(check_tarball.problems(root, built)) == 1
+
+
+def test_consumer_has_nothing_to_try_without_an_authkit_tarball(tmp_path):
+    """A release of another kit has no authkit tarball: next-template uses only authkit, so the
+    consumer check says so and passes instead of failing a release that cannot affect it."""
+    import subprocess
+
+    (tmp_path / "montymi-designkit-0.1.0.tgz").write_bytes(b"")
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run(
+        [str(root / "scripts" / "consumer.sh"), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0
+    assert "nothing to try" in done.stderr
+
+
+def test_consumer_refuses_to_run_without_a_folder():
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run(
+        [str(root / "scripts" / "consumer.sh")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode != 0
