@@ -60,6 +60,20 @@ def test_the_extras_survive_and_the_via_comment_stays(tmp_path):
     )
 
 
+def test_a_prefix_names_the_wheel_where_a_container_will_have_it(tmp_path):
+    built = wheel(
+        tmp_path, "montymi_authkit-0.3.2-py3-none-any.whl", {"authkit/__init__.py": ""}
+    )
+    digest = hashlib.sha256(built.read_bytes()).hexdigest()
+    out, swapped, _ = pin_candidate.swap(LOCK, [built], prefix="/wheels/")
+    assert swapped == ["montymi-authkit"]
+    assert (
+        f"montymi-authkit @ file:///wheels/{built.name} \\\n    --hash=sha256:{digest}"
+        in out
+    )
+    assert str(tmp_path) not in out  # nothing of the build machine's paths
+
+
 def test_a_wheel_the_lock_does_not_name_changes_nothing_and_is_reported(tmp_path):
     built = wheel(
         tmp_path,

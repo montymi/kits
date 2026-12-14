@@ -78,3 +78,22 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install pytest
       - run: python -m pytest -q tests
+
+  # The release gate, on every pull request instead of only at release: build every kit as a
+  # release would, then run the reference app against the built wheels and tarballs and against an
+  # image made from them. A packaging or image problem shows here, before anyone tags.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build every kit
+        run: |
+          for kit in authkit langkit coachkit designkit; do scripts/kit.sh build "$kit" dist; done
+          ls dist
+      - run: scripts/template.sh artifacts dist

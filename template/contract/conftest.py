@@ -78,20 +78,52 @@ def app_url(idp, tmp_path_factory):
     log = (
         Path(__file__).resolve().parent / ".app.log"
     )  # kept for reading after a failure
+    image = os.environ.get("TEMPLATE_DOCKER_IMAGE")
+    name = f"reference-app-{port}"
+    if image:
+        # The app as the image ships it, on the host's network so the fake auth service is reachable.
+        flags = [
+            f"-e{key}={env[key]}"
+            for key in (
+                "PUBLIC_URL",
+                "AUTH_ISSUER",
+                "AUTH_CLIENT_ID",
+                "AUTH_PROJECT_ID",
+                "AUTH_STATE_SECRET",
+                "GATEWAY_CLIENTS",
+                "APP_INSECURE_COOKIES",
+            )
+        ]
+        command = [
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "host",
+            "--name",
+            name,
+            *flags,
+            image,
+        ]
+        command += [
+            "uvicorn",
+            "reference_app.app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ]
+    else:
+        command = [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "reference_app.app:app",
+            "--port",
+            str(port),
+        ]
     with open(log, "wb") as out:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "reference_app.app:app",
-                "--port",
-                str(port),
-            ],
-            env=env,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-        )
+        proc = subprocess.Popen(command, env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
             deadline = time.time() + 30
             while time.time() < deadline:
@@ -108,6 +140,10 @@ def app_url(idp, tmp_path_factory):
                 )
             yield url
         finally:
+            if image:
+                subprocess.run(
+                    ["docker", "rm", "-f", name], capture_output=True, check=False
+                )
             proc.terminate()
             proc.wait(timeout=10)
 

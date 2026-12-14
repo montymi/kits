@@ -37,6 +37,14 @@ scripts/template.sh artifacts dist          # the wheels a release just built (t
 scripts/template.sh released authkit 0.3.1  # what was published (the check right after)
 ```
 
+`artifacts` and `released` also build the app into an image (`app/Dockerfile`: the lock installed
+with `--require-hashes`, the candidate wheels copied in, the built frontend beside it) and run the
+whole suite a second time against the container, with the app started from the image on the host's
+network. A kit can pass every install above and still break in the image an app ships: a write next
+to its own files at import (fine as the developer, fatal as the non-root user), a file the image
+does not copy. `TEMPLATE_IMAGE=0` skips it (no docker); CI's `gate` job runs `artifacts` on every
+pull request, so a packaging or image problem shows before anyone tags.
+
 The backend installs from its hash lock; the frontend (`app/frontend`, Vite, React and Tailwind on
 `@montymi/designkit`) is built and its own tests run against the installed kit, and the contract
 tests then drive both, served together, over HTTP. The tests do not know how the kits were
@@ -73,13 +81,14 @@ kits stay at the last release the lock names.
   logout that does not end the session, an `email` scope, an idempotency key that replays nothing,
   package data left out of a wheel, a built wheel whose logout ends nothing, the kit left out of
   Tailwind's `content`, the tokens import dropped, an `exports` entry pointing at nothing, a
-  packaged `Button` that loses its classes. Each is caught today.
+  packaged `Button` that loses its classes, a kit that writes next to its own files at import (only
+the image run sees it). Each is caught today.
   The first one found a weak test (the browser's own cookie jar hid the bug). Test in a fresh
   virtualenv: pip does not reinstall a package whose version is already there, so a reused one hides
   a broken wheel.
 
-Not yet exercised: coachkit's push reminder (`coachkit[push]`), a real browser (the tests read the
-built files and the served page, not a rendered one), and the Docker image.
+Not yet exercised: coachkit's push reminder (`coachkit[push]`) and a real browser (the tests read
+the built files and the served page, not a rendered one).
 
 ## Start a new app
 

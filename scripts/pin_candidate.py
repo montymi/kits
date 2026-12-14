@@ -5,7 +5,7 @@ The reference app's lock (template/app/backend/requirements.txt) pins the last R
 by URL and hash. To test a release before anyone approves it, the wheel the release just built
 replaces that kit's entry, with the hash of the file itself:
 
-    python scripts/pin_candidate.py LOCK dist/*.whl > candidate.txt
+    python scripts/pin_candidate.py LOCK [--prefix /wheels] dist/*.whl > candidate.txt
     pip install --require-hashes -r candidate.txt
 
 so the candidate is installed the way an app would install it. A wheel for a kit the lock does not
@@ -25,8 +25,21 @@ def dist_name(wheel: Path) -> str:
     return wheel.name.split("-", 1)[0].lower().replace("_", "-")
 
 
-def swap(lock: str, wheels: list[Path]) -> tuple[str, list[str], list[str]]:
-    """(the new lock, the kits swapped in, the wheels the lock has no entry for)."""
+def uri_of(wheel: Path, prefix: str | None) -> str:
+    return (
+        f"file://{prefix.rstrip('/')}/{wheel.name}"
+        if prefix
+        else wheel.resolve().as_uri()
+    )
+
+
+def swap(
+    lock: str, wheels: list[Path], prefix: str | None = None
+) -> tuple[str, list[str], list[str]]:
+    """(the new lock, the kits swapped in, the wheels the lock has no entry for).
+
+    With `prefix` the entry names the wheel there (`file:///wheels/<name>`), for a lock that is
+    installed inside a container where the wheels were copied; without it, where they are here."""
     swapped, unused = [], []
     for wheel in wheels:
         name = dist_name(wheel)
@@ -40,7 +53,7 @@ def swap(lock: str, wheels: list[Path]) -> tuple[str, list[str], list[str]]:
             continue
         lock = entry.sub(
             lambda m, w=wheel, d=digest: (
-                f"{m[1]} @ {w.resolve().as_uri()} \\\n    --hash=sha256:{d}\n"
+                f"{m[1]} @ {uri_of(w, prefix)} \\\n    --hash=sha256:{d}\n"
             ),
             lock,
             count=1,
@@ -53,7 +66,13 @@ def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2
-    lock, swapped, unused = swap(Path(argv[0]).read_text(), [Path(a) for a in argv[1:]])
+    args = argv[1:]
+    prefix = None
+    if args[:1] == ["--prefix"]:
+        prefix, args = args[1], args[2:]
+    lock, swapped, unused = swap(
+        Path(argv[0]).read_text(), [Path(a) for a in args], prefix
+    )
     sys.stdout.write(lock)
     for name in swapped:
         print(f"pin_candidate: {name} is the candidate", file=sys.stderr)
