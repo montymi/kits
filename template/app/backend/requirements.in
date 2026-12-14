@@ -10,3 +10,4 @@ python-multipart>=0.0.9
 pytest>=8
 montymi-authkit[fastapi] @ https://github.com/montymi/kits/releases/download/authkit-v0.3.1/montymi_authkit-0.3.1-py3-none-any.whl --hash=sha256:7aaf9fcd808adee399421d476802012396ccd8b1e34fa4329f125884d64040dd
 montymi-langkit[fastapi] @ https://github.com/montymi/kits/releases/download/langkit-v0.4.0/montymi_langkit-0.4.0-py3-none-any.whl --hash=sha256:c98b8553e00e6e241287afd312da7021b6f8e3c7206189a795e81bfabcc16f7f
+montymi-coachkit @ https://github.com/montymi/kits/releases/download/coachkit-v0.1.0/montymi_coachkit-0.1.0-py3-none-any.whl --hash=sha256:b47c6ca2b7cfae9d77b62bf96e98fa9e00f180b63b78555dba7585963a7558cf

@@ -3,9 +3,27 @@ import userEvent from '@testing-library/user-event';
 
 import { App } from '../App';
 
+const WEEK = ['08', '09', '10', '11', '12', '13', '14'].map((d) => ({
+  date: `2026-12-${d}`,
+  done: 0,
+  met: false,
+}));
+
 /** The API as the browser sees it, answered in memory. */
 function api(me: object, notes: { id: string; body: string }[] = []) {
   const held = [...notes];
+  let goal = 5;
+  const day = () => ({
+    date: '2026-12-14',
+    goal,
+    goals: [3, 5, 10],
+    done: held.length,
+    met: held.length >= goal,
+    streak: 0,
+    rest_left: 1,
+    met_days: [],
+    week: WEEK,
+  });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -18,6 +36,11 @@ function api(me: object, notes: { id: string; body: string }[] = []) {
         return ok(made, 201);
       }
       if (url === '/api/notes') return ok({ notes: held });
+      if (url === '/api/coach/day' || url.startsWith('/api/coach/day?')) return ok(day());
+      if (url.startsWith('/api/coach/day/goal') && init?.method === 'PUT') {
+        goal = JSON.parse(String(init.body)).goal;
+        return ok(day());
+      }
       return ok({}, 404);
     }),
   );
@@ -45,6 +68,25 @@ describe('the reference app, on the design kit', () => {
 
     expect(await screen.findByText('second')).toBeInTheDocument();
     expect(screen.getByLabelText('A new note')).toHaveValue('');
+  });
+
+  it("shows the coach's day beside the notes, and lets the goal change", async () => {
+    api({ signed_in: true, can_sign_in: true, subject: 'ana', ended: null }, [
+      { id: 'n1', body: 'first' },
+    ]);
+    render(<App />);
+
+    // coachkit's DayCard, in the design kit's tokens, fed by the app's own /api/coach/day
+    expect(await screen.findByRole('heading', { name: 'Today’s plan' })).toBeInTheDocument();
+    expect(screen.getByText(/A step is a note written/)).toBeInTheDocument();
+    const three = screen.getByRole('radio', { name: '3 a day' });
+    expect(screen.getByRole('radio', { name: '5 a day' })).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(three);
+    expect(await screen.findByRole('radio', { name: '3 a day' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('says so when the server does not answer', async () => {

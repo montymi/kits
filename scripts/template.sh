@@ -63,8 +63,9 @@ build_frontend() {
     cd "$fe"
     npm ci --no-audit --no-fund --silent
     case "$mode" in
-      source) npm install --no-save --install-links --no-audit --no-fund --silent "$root/designkit" ;;
-      *) for tgz in "$dist"/montymi-designkit-*.tgz; do
+      source) npm install --no-save --install-links --no-audit --no-fund --silent \
+                "$root/designkit" "$root/coachkit/web" ;;
+      *) for tgz in "$dist"/montymi-designkit-*.tgz "$dist"/montymi-coachkit-*.tgz; do
            [ -f "$tgz" ] && npm install --no-save --no-audit --no-fund --silent "$tgz"
          done ;;
     esac
@@ -76,7 +77,7 @@ build_frontend() {
 
 case "$mode" in
   source)
-    $pip -e "$root/authkit[fastapi]" -e "$root/langkit[fastapi]" -e "$app"
+    $pip -e "$root/authkit[fastapi]" -e "$root/langkit[fastapi]" -e "$root/coachkit" -e "$app"
     build_frontend
     ;;
   artifacts)

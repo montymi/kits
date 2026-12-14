@@ -15,3 +15,4 @@ def test_it_serves_the_versions_that_are_running_without_sign_in(app_url):
     # What is installed where the server runs: this suite shares its environment.
     assert doc["kits"]["authkit"] == version("montymi-authkit")
     assert doc["kits"]["langkit"] == version("montymi-langkit")
+    assert doc["kits"]["coachkit"] == version("montymi-coachkit")

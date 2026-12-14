@@ -1,3 +1,5 @@
+import { fetchDay, setDailyGoal, type CoachDay } from '@montymi/coachkit/api';
+import { DailyGoalSetting, DayCard } from '@montymi/coachkit/DayCard';
 import { Button, Note, Section } from '@montymi/designkit';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -8,13 +10,17 @@ export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [text, setText] = useState('');
+  const [day, setDay] = useState<CoachDay | null>(null);
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
     getMe()
       .then(async (found) => {
         setMe(found);
-        if (found.signed_in) setNotes(await listNotes());
+        if (found.signed_in) {
+          setNotes(await listNotes());
+          setDay(await fetchDay());
+        }
       })
       .catch(() => setProblem('The server did not answer.'));
   }, []);
@@ -26,6 +32,7 @@ export function App() {
       const made = await addNote(text.trim());
       setNotes((held) => [made, ...held]);
       setText('');
+      setDay(await fetchDay()); // a note is a step toward the day's goal
     } catch {
       setProblem('That note was not saved.');
     }
@@ -43,6 +50,12 @@ export function App() {
             <Button variant="primary">Sign in</Button>
           </a>
         </Section>
+      )}
+      {me?.signed_in && day && (
+        <>
+          <DayCard day={day} />
+          <DailyGoalSetting day={day} onGoal={async (goal) => setDay(await setDailyGoal(goal))} />
+        </>
       )}
       {me?.signed_in && (
         <Section title="Notes">
