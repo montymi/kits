@@ -56,6 +56,10 @@ class Verb:
     kind: str
     effect: str
     about: str
+    # Open to services (charon docs/contracts/sesh-tracker.md): only a verb that says so may be
+    # used by a service through the gateway; every other verb is closed to them. Served as
+    # "services": true, and left out when false, so a grammar without it is unchanged.
+    services: bool = False
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z][a-z0-9-]*", self.word):
@@ -66,6 +70,8 @@ class Verb:
             raise ValueError(f"verb {self.word!r}: effect must be one of {EFFECTS}")
         if not self.about.strip():
             raise ValueError(f"verb {self.word!r}: about is empty")
+        if not isinstance(self.services, bool):
+            raise ValueError(f"verb {self.word!r}: services is true or false")
 
 
 class Refused(Exception):
@@ -422,6 +428,14 @@ def _answer_kept(
     return out
 
 
+def _served(verb: Verb) -> dict[str, Any]:
+    """A verb as the grammar serves it: ``services`` only when true."""
+    out = asdict(verb)
+    if not out.pop("services"):
+        return out
+    return {**out, "services": True}
+
+
 def grammar(
     name: str,
     describe: str,
@@ -449,7 +463,7 @@ def grammar(
         "language": LANGUAGE,
         "name": name,
         "describe": describe.strip(),
-        "verbs": [asdict(v) for v in verbs],
+        "verbs": [_served(v) for v in verbs],
         "examples": list(examples),
     }
     if run_options is not None:
