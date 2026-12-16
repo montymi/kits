@@ -1,0 +1,53 @@
+name: release-request
+# A reviewed request on main creates the same kind of tag a maintainer would
+# normally push. It cannot attest or publish a release. Publishing still runs
+# on the actual tag ref and requires the existing protected release environment.
+on:
+  push:
+    branches: [main]
+    paths: [".github/release-request.txt", ".github/workflows/release-request.yml"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.request.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: request
+        name: Validate the release request against the checked-out main commit
+        shell: bash
+        run: |
+          TAG="$(cat .github/release-request.txt)"
+          [[ "$TAG" =~ ^(authkit|langkit|coachkit|designkit)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          scripts/kit.sh check "${TAG%-v*}" "${TAG##*-v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  request:
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Create immutable tag and dispatch the protected release on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          [[ "$TAG" =~ ^(authkit|langkit|coachkit|designkit)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent; then
+            actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object | select(.type == "commit") | .sha')"
+            [ "$actual" = "$GITHUB_SHA" ] || exit 1
+          fi
+          # GITHUB_TOKEN tag creation does not trigger push workflows. Dispatch
+          # explicitly on the real tag ref; the environment evaluates that ref.
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
