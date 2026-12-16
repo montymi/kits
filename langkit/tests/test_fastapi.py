@@ -205,7 +205,8 @@ def test_service_reads_are_explicit_and_keep_gateway_auth(styx, bearer):
         assert "services" not in verbs["stock"]
         body = {"q": "status", "expect": "read"}
         assert client.post("/styx/run", json=body).status_code == 401
-        assert client.post("/styx/run", json=body, headers=bearer(client_id="other")).status_code == 401
+        response = client.post("/styx/run", json=body, headers=bearer(client_id="other"))
+        assert response.status_code == 401
         assert client.post("/styx/run", json=body, headers=bearer()).json()["result"] == {
             "subject": "user-1"
         }
