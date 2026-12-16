@@ -96,9 +96,10 @@ class StyxRouter:
         self._actions: dict[str, _ReadAction] = {}
 
     def read(
-        self, verb: str, *, examples: Sequence[str], about: str | None = None
+        self, verb: str, *, examples: Sequence[str], about: str | None = None,
+        services: bool = False
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """Register a read. Use an explicit description or the function's docstring."""
+        """Register a read; service access is opt-in and still requires gateway policy."""
         if (
             isinstance(examples, str)
             or not examples
@@ -114,7 +115,7 @@ class StyxRouter:
                 raise ValueError(f"Read action {verb!r} is already registered.")
             description = about if about is not None else inspect.getdoc(handler) or ""
             self._actions[verb] = _ReadAction(
-                langkit.Verb(verb, "question", "read", description),
+                langkit.Verb(verb, "question", "read", description, services=services),
                 examples,
                 handler,
                 _argument(handler),
