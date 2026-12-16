@@ -184,3 +184,29 @@ def test_reads_without_arguments_and_preserves_business_refusals(styx, bearer):
         response = client.post("/styx/run", json=BODY, headers=bearer())
         assert response.status_code == 404
         assert response.json()["error"]["message"] == "Item unavailable. Choose another item."
+
+
+def test_service_reads_are_explicit_and_keep_gateway_auth(styx, bearer):
+    @styx.read("status", examples=["status"], services=True)
+    def status(caller: StyxCaller):
+        """Return inventory status."""
+        return {"subject": caller.subject}
+
+    @styx.read("stock", examples=EXAMPLES)
+    def stock(item: ItemSlug, caller: StyxCaller):
+        """Read stock."""
+        return {"item": item}
+
+    app = FastAPI()
+    app.include_router(styx.router)
+    with TestClient(app) as client:
+        verbs = {v["word"]: v for v in client.get("/styx/grammar").json()["verbs"]}
+        assert verbs["status"]["services"] is True
+        assert "services" not in verbs["stock"]
+        body = {"q": "status", "expect": "read"}
+        assert client.post("/styx/run", json=body).status_code == 401
+        response = client.post("/styx/run", json=body, headers=bearer(client_id="other"))
+        assert response.status_code == 401
+        assert client.post("/styx/run", json=body, headers=bearer()).json()["result"] == {
+            "subject": "user-1"
+        }
