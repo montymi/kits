@@ -96,8 +96,12 @@ class StyxRouter:
         self._actions: dict[str, _ReadAction] = {}
 
     def read(
-        self, verb: str, *, examples: Sequence[str], about: str | None = None,
-        services: bool = False
+        self,
+        verb: str,
+        *,
+        examples: Sequence[str],
+        about: str | None = None,
+        services: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Register a read; service access is opt-in and still requires gateway policy."""
         if (
