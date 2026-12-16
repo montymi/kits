@@ -123,8 +123,12 @@ jobs:
           else
             # Create the tag only inside the existing protected release job.
             # The build and its attestation refer to this exact main commit.
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent
+            if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent; then
+              # A rerun can reuse its own tag; never retarget an existing tag.
+              actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object | select(.type == "commit") | .sha')"
+              [ "$actual" = "$GITHUB_SHA" ] || exit 1
+            fi
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "$notes"
           fi
   # What was published, as an app would get it: the release's own wheel or tarball, its hash against
