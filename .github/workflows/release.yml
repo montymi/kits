@@ -1,5 +1,6 @@
 name: release
-# Push a tag <kit>-v<version> (authkit-v0.2.0). This tests and builds that kit, then waits for
+# Push a tag <kit>-v<version> (authkit-v0.2.0), or merge a reviewed release request.
+# Both paths test and build that kit, then wait for
 # the owner's approval (the `release` environment) before it attests the files and publishes
 # a GitHub release with the wheel and sdist (a Python kit), the npm tarball (a browser kit) and
 # SHA256SUMS.
@@ -12,6 +13,8 @@ name: release
 on:
   push:
     tags: ["*-v*"]
+    branches: ["main"]
+    paths: [".github/release-request.txt"]
 permissions:
   contents: read
 jobs:
@@ -19,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
+      tag: ${{ steps.tag.outputs.tag }}
       kit: ${{ steps.tag.outputs.kit }}
       version: ${{ steps.tag.outputs.version }}
       python: ${{ steps.tag.outputs.python }}
@@ -36,11 +40,21 @@ jobs:
         with:
           node-version: 24
       - id: tag
-        name: The tag names a kit and its exact version
+        name: Resolve the reviewed release request or pushed tag
         env:
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
+          if [ "$REF_TYPE" = tag ]; then
+            TAG="$REF_NAME"
+          elif [ "$REF_TYPE" = branch ] && [ "$REF_NAME" = main ]; then
+            TAG="$(cat .github/release-request.txt)"
+          else
+            exit 1
+          fi
+          [[ "$TAG" =~ ^[a-z][a-z0-9-]*-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           kit="${TAG%-v*}"; version="${TAG##*-v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           scripts/kit.sh check "$kit" "$version"
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -94,7 +108,8 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
           SKIPPED: ${{ needs.build.outputs.skipped }}
         run: |
           notes="Install by URL with the hash from SHA256SUMS. Verify with: gh attestation verify <file> --repo $GITHUB_REPOSITORY"
@@ -103,7 +118,15 @@ jobs:
 
           The reference app was NOT run against this release (SKIP_TEMPLATE_GATE)."
           fi
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "$notes"
+          if [ "$REF_TYPE" = tag ]; then
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "$notes"
+          else
+            # Create the tag only inside the existing protected release job.
+            # The build and its attestation refer to this exact main commit.
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "$notes"
+          fi
   # What was published, as an app would get it: the release's own wheel or tarball, its hash against
   # SHA256SUMS, its attestation, and the reference app on top. It cannot stop a release that is
   # already out, so a failure here is an alarm: fix forward, or raise the floor and say why.
