@@ -1,33 +1,113 @@
 # designkit
 
-Package `@montymi/designkit`: the montymi design system for a React and Tailwind 3 app. Semantic
+Package `@montymi/designkit`: the montymi design system **and reusable next-template configurator**.
+Designkit owns how a site looks; [Coachkit](../coachkit/) owns coaching, practice, plans, and evidence.
+
+The component library supplies semantic
 tokens (`--c-*`, `bg-surface`, `text-muted`, `bg-good`), a Tailwind preset and the component
 library (`Button`, `Meter`, `ChipGroup`, `Section`, `Sheet`, `Shelf`...). The longer guide is
 [design-system.md](design-system.md).
 
-It ships its TypeScript source, so the app's own bundler compiles it (Vite does).
+It ships its TypeScript source, so the app's own bundler compiles it (Vite does). In Next.js,
+add `transpilePackages: ['@montymi/designkit']` to the Next config.
 
 ```js
 // tailwind.config.js: the preset, and let Tailwind read the kit's class names
-import designSystem from '@montymi/designkit/tailwind-preset';
+import designSystem from "@montymi/designkit/tailwind-preset";
 export default {
   presets: [designSystem],
-  content: ['./index.html', './src/**/*.{ts,tsx}', './node_modules/@montymi/designkit/src/**/*.{ts,tsx}'],
+  content: [
+    "./index.html",
+    "./src/**/*.{ts,tsx}",
+    "./node_modules/@montymi/designkit/src/**/*.{ts,tsx}",
+  ],
 };
 ```
 
 ```css
 /* the app's stylesheet, before its @tailwind directives */
-@import '@montymi/designkit/tokens.css';
+@import "@montymi/designkit/tokens.css";
 ```
 
 ```tsx
-import { Button, Meter } from '@montymi/designkit';
+import { Button, Meter } from "@montymi/designkit";
 ```
 
-React 18 and Tailwind 3 are peer dependencies. The app's page loads the fonts (Newsreader, IBM Plex
+React 18.3 or 19 is required. The original component library uses the Tailwind 3 preset; the
+configurator uses scoped plain CSS and also works in Tailwind 4 apps or without Tailwind.
+The app's page loads the fonts (Newsreader, IBM Plex
 Sans and Mono). Use the names, never palette shades: `tests/kit.test.ts` keeps the kit that way,
 and an app can run the same patterns over its own screens.
+
+## Reusable configurator
+
+The controlled editor is extracted from [next-template](https://github.com/montymi/next-template).
+It edits both color themes, typography, spacing and corners, supplies palette presets, and
+validates JSON imports before changing the preview. Copy/download export only design tokens.
+
+```tsx
+"use client";
+import { useState } from "react";
+import {
+  DesignConfigurator,
+  ConfiguratorTrigger,
+  defaultTokens,
+} from "@montymi/designkit/configurator";
+import type { ColorMode } from "@montymi/designkit/configurator/types";
+import "@montymi/designkit/configurator/styles.css";
+
+export function Editor() {
+  const [tokens, setTokens] = useState(() => structuredClone(defaultTokens));
+  const [mode, setMode] = useState<ColorMode>("light");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ConfiguratorTrigger onClick={() => setOpen(true)} />
+      <DesignConfigurator
+        tokens={tokens}
+        onChange={setTokens}
+        mode={mode}
+        onModeChange={(next) => {
+          setMode(next);
+          document.documentElement.classList.toggle("dark", next === "dark");
+        }}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
+  );
+}
+```
+
+The host owns state, persistence and theme selection. `baseline` controls reset and the spacing
+scale. `beforeFields`, `afterFields`, `exportActions`, and `footer` accept host UI for identity fields, save
+actions, and publishing. `disabled` locks editing during a host operation; `status`/`onStatus`
+can share feedback with it. `onReset` resets host data alongside the design. Optional `presets`
+replace the bundled palettes. The library does not access app storage, APIs, GitHub, or Next.js.
+
+By default the editor injects validated preview CSS into the document. Pass `preview={false}`
+when the host applies tokens itself or uses a scoped preview. The host loads any selected font
+files; the editor does not fetch fonts.
+
+The configurator's portable JSON schema preserves next-template's `name`, `inspiration`, `fonts`,
+`spacing`, `radii`, `light`, and `dark` fields. Its semantic variables (`--surface`, `--primary`,
+etc.) are a separate interface from the existing RGB `--c-*` component tokens. Existing component
+consumers keep their current preset and token stylesheet.
+
+Node scripts and server code can validate or generate CSS without importing React:
+
+```js
+import {
+  validateTokens,
+  generateTokenCss,
+} from "@montymi/designkit/configurator/tokens";
+const tokens = validateTokens(JSON.parse(json));
+const css = generateTokenCss(tokens);
+```
+
+Validation accepts only supported local/system font stacks, exact field sets, six-digit hex
+colors, and increasing bounded spacing/radii. The editor caps imports at 32 KiB. Generated CSS
+and exported JSON remain compatible with existing next-template saves; no data migration is needed.
 
 ## Develop
 

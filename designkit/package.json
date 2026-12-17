@@ -1,8 +1,8 @@
 {
   "name": "@montymi/designkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "The montymi design system: tokens, a Tailwind 3 preset and the component library.",
+  "description": "The design system and reusable React configurator: components, tokens, validated design editing, presets, and portable JSON.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -12,7 +12,14 @@
   "exports": {
     ".": "./src/index.tsx",
     "./tailwind-preset": "./src/tailwind-preset.js",
-    "./tokens.css": "./src/tokens.css"
+    "./tokens.css": "./src/tokens.css",
+    "./configurator": "./src/configurator/index.tsx",
+    "./configurator/tokens": {
+      "types": "./src/configurator/format.d.mts",
+      "default": "./src/configurator/format.mjs"
+    },
+    "./configurator/types": "./src/configurator/types.ts",
+    "./configurator/styles.css": "./src/configurator/styles.css"
   },
   "files": [
     "src",
@@ -24,8 +31,8 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "react": "^18.3.1",
-    "tailwindcss": "^3.4.14"
+    "react": "^18.3.1 || ^19.0.0",
+    "tailwindcss": "^3.4.14 || ^4.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.4.8",
@@ -40,5 +47,10 @@
     "typescript": "^5.4.0",
     "vite": "^8.0.16",
     "vitest": "^4.1.8"
+  },
+  "peerDependenciesMeta": {
+    "tailwindcss": {
+      "optional": true
+    }
   }
 }

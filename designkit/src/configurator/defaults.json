@@ -1,0 +1,52 @@
+{
+  "name": "Chalk & Cobalt",
+  "inspiration": "Jørn Utzon’s Sydney Opera House: sculptural forms, light, rhythm, and generous space.",
+  "fonts": {
+    "body": "Inter, Arial, sans-serif",
+    "display": "Newsreader, Georgia, serif"
+  },
+  "spacing": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 24,
+    "6": 32,
+    "7": 48,
+    "8": 64,
+    "9": 96
+  },
+  "radii": {
+    "small": 4,
+    "medium": 12,
+    "large": 24
+  },
+  "light": {
+    "background": "#F5F3EE",
+    "surface": "#FFFEFA",
+    "surfaceAlt": "#ECECF7",
+    "text": "#272B3C",
+    "muted": "#626679",
+    "primary": "#3D46A5",
+    "primaryStrong": "#2D357D",
+    "primaryText": "#FFFEFA",
+    "accent": "#AA503E",
+    "accentSurface": "#F5DFD8",
+    "border": "#DADCE6",
+    "ring": "#3D46A5"
+  },
+  "dark": {
+    "background": "#181B2B",
+    "surface": "#23273C",
+    "surfaceAlt": "#2B304A",
+    "text": "#F3F1EC",
+    "muted": "#BBBFD0",
+    "primary": "#B2BBFF",
+    "primaryStrong": "#D1D6FF",
+    "primaryText": "#191D32",
+    "accent": "#F1A08C",
+    "accentSurface": "#4B302E",
+    "border": "#414760",
+    "ring": "#B2BBFF"
+  }
+}
