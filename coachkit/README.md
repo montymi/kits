@@ -7,6 +7,11 @@ language app is the next.
 
 It is a library of its own, beside authkit and langkit (see [Where it lives](#where-it-lives)).
 
+Coachkit owns coaching: practice schedules, plans, evidence, reminders, and coaching screens.
+[Designkit](../designkit/) owns the design system and reusable site configurator. Coaching
+screens use Designkit's visual components; changing a site's palette or typography belongs to
+Designkit, not the coaching engine.
+
 ## The pieces
 
 | Module | For |

@@ -1,5 +1,9 @@
 # Design system
 
+Designkit also ships the reusable site configurator at `@montymi/designkit/configurator`.
+Its controlled API, portable token schema and host adapters are documented in [README.md](README.md#reusable-configurator).
+The original component token interface below remains supported.
+
 One source for how the app looks and speaks. Screens are built from it; they do not decide
 colours, sizes or wording conventions for themselves.
 

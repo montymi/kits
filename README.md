@@ -9,7 +9,7 @@ offered as they are, with no support; see [SECURITY.md](SECURITY.md) to report a
 | [authkit](authkit/) | `montymi-authkit` | Sign-in, browser sessions and role checks against the network's identity provider |
 | [langkit](langkit/) | `montymi-langkit` | The language contract: grammar, check, run, versions and idempotency |
 | [coachkit](coachkit/) | `montymi-coachkit`, `@montymi/coachkit` | A coach for any skill: spaced practice, training blocks, a daily plan, a push reminder; server and screens |
-| [designkit](designkit/) | `@montymi/designkit` | The design system: tokens, a Tailwind preset, the component library |
+| [designkit](designkit/) | `@montymi/designkit` | The design system and reusable next-template configurator: components, tokens, palettes, typography, layout, and JSON import/export |
 
 ## Installing
 
