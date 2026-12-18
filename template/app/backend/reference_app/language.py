@@ -8,6 +8,7 @@ and ``\\\\``.
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from typing import Annotated, Any
 
 from authkit.fastapi import mark, require_bearer
@@ -169,6 +170,24 @@ def read_grammar() -> dict[str, Any]:
 @router.get("/check")
 def read_check(q: str = "") -> dict[str, Any]:
     return check(q)
+
+
+@router.post("/check")
+async def check_body(request: Request) -> JSONResponse:
+    # Manual validation keeps malformed input out of framework validation responses.
+    headers = {"Cache-Control": "no-store"}
+    media = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    body = None
+    if media == "application/json" and not request.query_params:
+        with suppress(ValueError, RecursionError):
+            body = await request.json()
+    if not isinstance(body, dict) or set(body) != {"q"} or not isinstance(body["q"], str):
+        return JSONResponse(
+            langkit.refused("Send a JSON object with one string field q.", 0),
+            status_code=400,
+            headers=headers,
+        )
+    return JSONResponse(check(body["q"]), headers=headers)
 
 
 @router.post("/run")
