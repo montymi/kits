@@ -177,3 +177,23 @@ class TestRequireBearer:
     def test_trusting_no_client_fails_at_import(self, cfg):
         with pytest.raises(ValueError):
             require_bearer("player", cfg, clients=[])
+
+
+@pytest.mark.parametrize("clients", [GATEWAY, ("*",), ("bad id",), ("", GATEWAY), (CLIENT_ID,)])
+def test_malformed_or_browser_gateway_clients_are_not_registrations(cfg, idp, clients):
+    with pytest.raises(ConfigError):
+        verify(cfg, idp, access_token(idp), clients=clients)
+    with pytest.raises(ValueError):
+        require_bearer("player", cfg, clients=clients)
+
+
+def test_an_explicit_owner_cannot_contradict_the_selected_organization(cfg, idp):
+    from dataclasses import replace
+
+    cfg = replace(cfg, org_id="players")
+    org = "urn:zitadel:iam:user:resourceowner:id"
+    assert verify(cfg, idp, access_token(idp, **{org: "players"})).has_role("player")
+    # Legacy exchanged tokens carry only the app-specific role grant.
+    assert verify(cfg, idp, access_token(idp)).has_role("player")
+    with pytest.raises(SignInFailed):
+        verify(cfg, idp, access_token(idp, **{org: "other"}))

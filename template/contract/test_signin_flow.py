@@ -116,3 +116,47 @@ def test_a_forged_logout_notice_ends_nothing(browser, idp):
     )
     assert ended.status_code == 400
     assert browser.get("/api/notes").status_code == 200
+
+
+def test_callback_and_tenant_are_the_registered_ones(browser, idp, app_url):
+    sign_in(browser, idp)
+    authorize = next(r for r in idp.requests if r["endpoint"] == "authorize")
+    exchange = next(r for r in idp.requests if r["endpoint"] == "token")
+    callback = app_url + "/api/auth/callback"
+    assert authorize["redirect_uri"] == exchange["redirect_uri"] == callback
+    assert "urn:zitadel:iam:org:id:org-players" in authorize["scope"].split()
+
+
+def test_cookie_writes_and_logout_require_same_origin(browser, idp, app_url):
+    sign_in(browser, idp)
+    browser.headers.pop("origin", None)
+    for headers in ({}, {"Origin": "null"}, {"Origin": "https://other.test"}):
+        assert browser.post("/api/auth/logout", headers=headers).status_code == 403
+        refused = browser.post("/api/notes", headers=headers, json={"body": "ignored"})
+        assert refused.status_code == 403
+    assert browser.get("/api/auth/me").json()["signed_in"] is True
+    assert (
+        browser.post("/api/auth/logout", headers={"Origin": app_url}).status_code == 303
+    )
+    assert browser.get("/api/auth/me").json()["signed_in"] is False
+
+
+def test_browser_and_gateway_resolve_the_same_two_accounts(app_url, idp):
+    with httpx.Client(base_url=app_url, timeout=10) as agent:
+        for subject in ("reader-a", "reader-b"):
+            idp.subject = subject
+            with httpx.Client(base_url=app_url, timeout=10) as person:
+                sign_in(person, idp)
+                assert (
+                    person.post("/api/notes", json={"body": subject}).status_code == 201
+                )
+        for subject in ("reader-a", "reader-b"):
+            response = agent.post(
+                "/styx/run",
+                json={"q": "notes", "expect": "read", "canonical": "notes"},
+                headers={"Authorization": "Bearer " + idp.gateway_token(subject)},
+            )
+            assert response.status_code == 200
+            assert [note["body"] for note in response.json()["result"]["notes"]] == [
+                subject
+            ]

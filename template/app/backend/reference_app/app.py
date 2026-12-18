@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -40,7 +41,40 @@ def add_note(body: NoteBody, reader: Reader) -> dict[str, str]:
     return {"id": note.note_id, "body": note.body}
 
 
-app = FastAPI(title="Reference app", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config.validate()
+    yield
+
+
+app = FastAPI(
+    title="Reference app",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
+)
+
+
+@app.middleware("http")
+async def browser_origin(request: Request, call_next):
+    """A browser session cannot authorize a cross-origin write or logout."""
+    path = request.url.path
+    if (
+        request.method not in {"GET", "HEAD", "OPTIONS"}
+        and path.startswith("/api/")
+        and path != "/api/auth/backchannel-logout"
+        and (auth.sessions.session_cookie in request.cookies or config.DEV_USER)
+    ):
+        origin = request.headers.get("origin")
+        same_origin = (
+            origin == config.PUBLIC_URL
+            if origin is not None
+            else request.headers.get("sec-fetch-site") == "same-origin"
+        )
+        if not same_origin:
+            return Response(status_code=403)
+    return await call_next(request)
 
 
 @app.get("/health")
