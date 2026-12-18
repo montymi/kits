@@ -81,3 +81,23 @@ def test_a_write_is_dry_run_first_bound_to_a_version_and_runs_once_per_key(
     assert [n["body"] for n in read["result"]["notes"]] == [
         "from the assistant"
     ]  # once, not twice
+
+
+def test_post_check_matches_get_and_never_runs_the_write(app_url, idp):
+    with httpx.Client(base_url=app_url, timeout=10) as client:
+        for sentence in ['add "a private note"', "notes", "unknown"]:
+            path = "/styx/check"
+            post = client.post(path, json={"q": sentence})
+            assert post.status_code == 200
+            assert post.headers["cache-control"] == "no-store"
+            assert post.json() == client.get(path, params={"q": sentence}).json()
+        bad = client.post(path, json={"q": ["confidential"]})
+        assert bad.status_code == 400
+        assert bad.headers["cache-control"] == "no-store"
+        assert "confidential" not in bad.text
+        notes = client.post(
+            "/styx/run",
+            json={"q": "notes", "expect": "read"},
+            headers=_bearer(idp, subject="body-check"),
+        )
+        assert notes.json()["result"]["notes"] == []

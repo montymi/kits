@@ -210,3 +210,32 @@ def test_service_reads_are_explicit_and_keep_gateway_auth(styx, bearer):
         assert client.post("/styx/run", json=body, headers=bearer()).json()["result"] == {
             "subject": "user-1"
         }
+
+
+def test_body_check_matches_get_without_executing_or_caching(inventory):
+    client, calls = inventory
+    for q in [" stock   apples ", "unknown", "", "stock " + "a" * 513]:
+        response = client.post("/styx/check", json={"q": q})
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json() == client.get("/styx/check", params={"q": q}).json()
+    assert calls == []
+
+
+def test_body_check_requires_only_a_json_sentence_and_refuses_without_echo(inventory):
+    client, calls = inventory
+    for payload in [
+        {"json": {}},
+        {"json": {"q": 1}},
+        {"json": {"q": "confidential", "extra": "field"}},
+        {"json": ["confidential"]},
+        {"content": b'{"q":"confidential"', "headers": {"content-type": "application/json"}},
+        {"data": {"q": "confidential"}},
+        {"params": {"q": "stock apples"}, "json": {"q": "confidential"}},
+    ]:
+        response = client.post("/styx/check", **payload)
+        assert response.status_code == 400
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json()["ok"] is False
+        assert "confidential" not in response.text
+    assert calls == []

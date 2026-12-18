@@ -102,6 +102,12 @@ app.include_router(styx.router)
   The router becomes callable through Charon once the app is admitted and allowed by
   policy. Library installation does not register an origin or grant access.
 
+Prefer `POST /styx/check` with `Content-Type: application/json` and a body such as
+`{"q":"stock apples"}`. The server returns the same check answer as the legacy GET,
+without putting the sentence in the request URL. POST checks are public and never
+execute an action. The response uses `Cache-Control: no-store`. Keep request bodies
+out of application and proxy logs. Do not retry a private sentence via GET.
+
 To test from a checkout of this repository:
 
 ```sh

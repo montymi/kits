@@ -3,6 +3,7 @@
 import inspect
 import re
 from collections.abc import Callable, Collection, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
@@ -11,7 +12,7 @@ from authkit import PLAYER, AppConfig
 from authkit import Bearer as StyxCaller
 from authkit.fastapi import require_bearer
 from authkit.tokens import KeySource
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter, ValidationError
@@ -188,6 +189,23 @@ class StyxRouter:
         @router.get("/check")
         def check(q: str = "") -> dict[str, Any]:
             return self._check(q, grammar)
+
+        @router.post("/check")
+        async def check_body(request: Request) -> JSONResponse:
+            # Manual validation keeps malformed input out of framework validation responses.
+            headers = {"Cache-Control": "no-store"}
+            media = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+            body = None
+            if media == "application/json" and not request.query_params:
+                with suppress(ValueError, RecursionError):
+                    body = await request.json()
+            if not isinstance(body, dict) or set(body) != {"q"} or not isinstance(body["q"], str):
+                return JSONResponse(
+                    langkit.refused("Send a JSON object with one string field q.", 0),
+                    status_code=400,
+                    headers=headers,
+                )
+            return JSONResponse(check(body["q"]), headers=headers)
 
         @router.post("/run")
         def run(body: Annotated[Any, Body()], caller: Annotated[StyxCaller, Depends(guard)]):
