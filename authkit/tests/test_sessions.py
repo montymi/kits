@@ -256,3 +256,65 @@ class TestGuards:
             f"/api/auth/{p}" for p in ("me", "start", "callback", "logout", "backchannel-logout")
         }
         assert unguarded_routes(app, public) == ["/open"]
+
+
+def test_closed_registration_blocks_even_a_recent_session(client, idp, sessions):
+    sign_in(client, idp)
+    sessions.config = lambda: None
+    assert client.get("/private").status_code == 401
+    assert client.get("/api/auth/me").json()["signed_in"] is False
+
+
+def test_writes_recheck_at_sixty_seconds_even_with_recent_reads(sessions, store, idp, monkeypatch):
+    from types import SimpleNamespace
+
+    import authkit.sessions as module
+
+    app = FastAPI()
+    app.include_router(sessions.router)
+
+    @app.api_route("/data", methods=["GET", "POST"])
+    def data(who: str = Depends(sessions.current)):
+        return {"who": who}
+
+    client = TestClient(app, base_url="https://chess.test", follow_redirects=False)
+    sign_in(client, idp)
+    row = next(iter(store.rows.values()))
+    idp.roles = {}
+    clock = SimpleNamespace(now=row.renewed_at + 59)
+    monkeypatch.setattr(module, "time", SimpleNamespace(time=lambda: clock.now))
+    assert client.post("/data").status_code == 200
+    clock.now += 1
+    assert client.get("/data").status_code == 200
+    assert client.post("/data").status_code == 401
+    assert not store.rows
+
+
+@pytest.mark.parametrize("event", ["retirement", "logout"])
+def test_withdrawal_during_refresh_cannot_restore_access(
+    client, idp, store, sessions, monkeypatch, event
+):
+    import authkit.sessions as module
+
+    sign_in(client, idp)
+    row = next(iter(store.rows.values()))
+    row.renewed_at -= RENEW_AFTER_S
+    original = module.renew
+
+    def renew(*args, **kwargs):
+        identity = original(*args, **kwargs)
+        if event == "logout":
+            store.end_web_sessions(token_hash=row.token_hash)
+        else:
+            sessions.config = lambda: None
+        return identity
+
+    monkeypatch.setattr(module, "renew", renew)
+    assert client.get("/private").status_code == 401
+    assert not store.rows
+
+
+@pytest.mark.parametrize("age", [0, RENEW_AFTER_S + 1])
+def test_custom_read_window_can_only_tighten_the_policy(age, cfg, store):
+    with pytest.raises(ValueError):
+        BrowserSessions(app="chess", config=lambda: cfg, store=lambda: store, role_age_s=age)
