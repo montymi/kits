@@ -3,9 +3,9 @@
 Install with the ``fastapi`` extra. Every app that signs people in through charon had the same
 ~200 lines: a cookie holding a random token, a table holding its hash, the subject, the roles
 here and the auth service's refresh token (which never leaves the server), roles confirmed
-again after :data:`~authkit.flow.RENEW_AFTER_S`, and five routes. :class:`BrowserSessions` is
-those lines once. The app supplies where sessions are kept (a :class:`SessionStore`) and its
-registration (:class:`~authkit.config.AppConfig`); it gets back a router and dependencies.
+again at most 60 seconds before writes or 15 minutes before reads, and five routes.
+:class:`BrowserSessions` provides this logic. The app supplies a :class:`SessionStore`
+and its registration (:class:`~authkit.config.AppConfig`) to get a router and dependencies.
 
     sessions = BrowserSessions(app="docs", config=auth_config, store=get_store,
                                secure_cookies=True)
@@ -47,6 +47,7 @@ from authkit.tokens import KeySource
 logger = logging.getLogger(__name__)
 
 SESSION_TTL_S = 30 * 24 * 60 * 60
+SENSITIVE_RECHECK_S = 60
 
 
 class StoredSession(Protocol):
@@ -61,7 +62,11 @@ class StoredSession(Protocol):
 
 
 class SessionStore(Protocol):
-    """Where an app keeps its browser sessions. Only the hash of a cookie token is stored."""
+    """All replicas must share the same session and logout state.
+
+    Store only a hash of the cookie. A renewal must update an existing, live row
+    and never recreate a session that was concurrently ended.
+    """
 
     def web_session(self, token_hash: str) -> StoredSession | None: ...
 
@@ -96,7 +101,9 @@ class BrowserSessions:
     """One app's browser sign-in.
 
     ``config`` and ``store`` are called per request, so an app may build them late (they are
-    ``lru_cache``d getters in practice). ``config`` returns None while sign-in is off.
+    responsible for expiring any signed registration and returning None when retired).
+    ``role_age_s`` can tighten the read window for apps with sensitive GET endpoints.
+    Writes and roles above player always have a maximum 60-second window.
     ``dev_subject`` (a local-development stand-in) wins over any session and must never be set in
     a deployment. ``http`` and ``keys`` replace the network for tests.
     """
@@ -118,8 +125,11 @@ class BrowserSessions:
     request_access_url: str | None = None
     http: httpx.Client | None = None
     keys: KeySource | None = None
+    role_age_s: int = RENEW_AFTER_S
 
     def __post_init__(self) -> None:
+        if not 0 < self.role_age_s <= RENEW_AFTER_S:
+            raise ValueError("role_age_s must be between 1 and RENEW_AFTER_S")
         self.session_cookie = f"{self.app}_session"
         self.login_cookie = f"{self.app}_login"
 
@@ -150,12 +160,15 @@ class BrowserSessions:
         found = store.web_session(hash_token(token))
         if found is None:
             return None
-        if time.time() - found.renewed_at < RENEW_AFTER_S:
-            held = Identity(found.subject, found.roles, found.session_id, None)
-            return found.subject if held.has_role(self.role) else None
         cfg = self.config()
         if cfg is None:
             return None
+        window = self.role_age_s
+        if self.role != PLAYER or request.method not in {"GET", "HEAD", "OPTIONS"}:
+            window = min(window, SENSITIVE_RECHECK_S)
+        if 0 <= time.time() - found.renewed_at < window:
+            held = Identity(found.subject, found.roles, found.session_id, None)
+            return found.subject if held.has_role(self.role) else None
         try:
             renewed = renew(
                 cfg,
@@ -172,8 +185,15 @@ class BrowserSessions:
             store.end_web_sessions(token_hash=found.token_hash)
             request.state.ended = "removed"
             return None
+        # Provider I/O can overlap a logout on another worker or app retirement.
+        if self.config() != cfg:
+            store.end_web_sessions(token_hash=found.token_hash)
+            return None
+        if store.web_session(found.token_hash) is None:
+            return None
         store.renew_web_session(found.token_hash, renewed.roles, renewed.refresh_token)
-        return found.subject
+        current = store.web_session(found.token_hash)
+        return found.subject if current is not None and current.subject == found.subject else None
 
     def messages(self) -> dict[str, dict[str, str]]:
         """authkit's MESSAGES for this app: one title, body and action for each kind."""
