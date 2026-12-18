@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -15,14 +16,26 @@ _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def _require_https(name: str, url: str) -> None:
-    parts = urlsplit(url)
+    if not isinstance(url, str) or re.search(r"[\\\s#]", url):
+        raise ConfigError(f"{name} must be an exact URL without fragments")
+    try:
+        parts = urlsplit(url)
+        if (
+            not parts.hostname
+            or parts.username is not None
+            or parts.port == 0
+            or "*" in parts.hostname
+        ):
+            raise ValueError
+    except ValueError:
+        raise ConfigError(f"{name} must have a valid host and no credentials") from None
     if parts.scheme == "https" and parts.netloc:
         return
     host = parts.hostname or ""
     # *.localhost is loopback by definition (RFC 6761), as local test networks are named.
     if parts.scheme == "http" and (host in _LOCAL_HOSTS or host.endswith(".localhost")):
         return
-    raise ConfigError(f"{name} must be an https URL (http only for localhost): {url!r}")
+    raise ConfigError(f"{name} must be an https URL (http only for localhost)")
 
 
 @dataclass(frozen=True)
@@ -84,19 +97,22 @@ class AppConfig:
     google_sub: bool = False
 
     def __post_init__(self) -> None:
-        for name in ("app", "client_id", "project_id"):
-            if not str(getattr(self, name)).strip():
-                raise ConfigError(f"{name} is required")
+        for name in ("app", "client_id", "project_id", "org_id"):
+            value = getattr(self, name)
+            if name == "org_id" and value == "":
+                continue  # issuers without organizations
+            if not isinstance(value, str) or not re.fullmatch(r"[^*\s]+", value):
+                raise ConfigError(f"{name} must be an exact identifier")
         if self.token_auth not in ("basic", "post", "none"):
             raise ConfigError("token_auth must be 'basic', 'post' or 'none'")
         if self.token_auth == "none":  # noqa: S105 -- a method name, not a secret
             # A secret that would never be sent is a misconfiguration, not a public client.
             if self.client_secret:
                 raise ConfigError("a public client (token_auth='none') has no client_secret")
-        elif not str(self.client_secret).strip():
+        elif not isinstance(self.client_secret, str) or not self.client_secret.strip():
             raise ConfigError("client_secret is required (or token_auth='none')")
         _require_https("redirect_uri", self.redirect_uri)
-        if len(self.state_secret) < MIN_SECRET_BYTES:
+        if not isinstance(self.state_secret, bytes) or len(self.state_secret) < MIN_SECRET_BYTES:
             raise ConfigError(f"state_secret must be at least {MIN_SECRET_BYTES} bytes")
         if not self.algorithms or any(
             a.lower() == "none" or a.startswith("HS") for a in self.algorithms
@@ -117,6 +133,9 @@ def discover(issuer: str, *, http: httpx.Client | None = None) -> Provider:
     Raises:
         ConfigError: If the document cannot be read, or names a different issuer.
     """
+    _require_https("issuer", issuer)
+    if "?" in issuer:
+        raise ConfigError("issuer cannot include a query")
     url = issuer.rstrip("/") + "/.well-known/openid-configuration"
     client = http or httpx.Client(timeout=10.0)
     try:

@@ -95,6 +95,26 @@ the built files and the served page, not a rendered one).
 Copy `app/` and rename `reference_app`. The Charon side (DNS, admission, the ids in `app-vars.sh`)
 stays in Charon's `scripts/new_app.py`.
 
+### Identity settings
+
+The server checks its registration before serving requests. Set the following on each deployment.
+
+- Set `PUBLIC_URL` and `AUTH_ISSUER` to the exact HTTPS origins. Register the callback
+  at `<PUBLIC_URL>/api/auth/callback` and the signed logout endpoint at
+  `<PUBLIC_URL>/api/auth/backchannel-logout`.
+- Set `AUTH_CLIENT_ID`, `AUTH_PROJECT_ID` and `AUTH_ORG_ID` for this application and tenant.
+  The reference app uses a public client with PKCE. Generate `AUTH_STATE_SECRET` from at
+  least 32 random bytes encoded as hex.
+- Set `GATEWAY_CLIENTS` to a comma-separated list of the gateway client IDs approved for
+  this environment. Use different IDs for the browser and gateway.
+- Keep cookies secure and host-only. Session writes and browser logout need a matching
+  Origin or, if Origin is absent, a same-origin Fetch Metadata header.
+
+For a local stand-in only, use `APP_DEVELOPMENT=1`, `PUBLIC_URL=http://127.0.0.1:8000`
+and `APP_DEV_USER=local`. A local provider must also use a loopback origin. Set
+`APP_INSECURE_COOKIES=1` only when running that local setup over HTTP.
+The contract tests use a local provider and two separate users.
+
 ## An app we did not write for the gate
 
 The reference app is built to exercise the kits. `scripts/consumer.sh <dist>` is the other

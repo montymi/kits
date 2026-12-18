@@ -13,9 +13,9 @@ from typing import Any
 
 from fastapi import HTTPException, Request, status
 
-from authkit.bearer import MAX_LIFETIME_S, Bearer, verify_access_token
+from authkit.bearer import MAX_LIFETIME_S, Bearer, gateway_clients, verify_access_token
 from authkit.config import AppConfig
-from authkit.errors import SignInFailed
+from authkit.errors import ConfigError, SignInFailed
 from authkit.flow import Identity
 from authkit.roles import has_role
 from authkit.tokens import KeySource, jwks_keys
@@ -58,8 +58,10 @@ def require_bearer(
     role is missing. ``keys`` defaults to the auth service's JWKS.
     """
     has_role((), role)
-    if not [c for c in clients if isinstance(c, str) and c.strip()]:
-        raise ValueError("clients: name the gateway clients this app trusts")
+    try:
+        trusted = gateway_clients(cfg, clients)
+    except ConfigError as exc:
+        raise ValueError(str(exc)) from exc
     challenge = {"WWW-Authenticate": "Bearer"}
 
     def dependency(request: Request) -> Bearer:
@@ -71,7 +73,7 @@ def require_bearer(
                 cfg,
                 token.strip(),
                 keys or jwks_keys(cfg.provider.jwks_uri),
-                clients=clients,
+                clients=trusted,
                 max_lifetime_s=max_lifetime_s,
             )
         except SignInFailed:

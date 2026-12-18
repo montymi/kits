@@ -130,6 +130,16 @@ ZITADEL project and an explicit list of trusted gateway OAuth client IDs. This v
 the app-specific audience and required role and supplies the caller's subject to the
 handler. LangKit's FastAPI router uses the same guard when mounting a declared read action.
 
+In every deployment, load gateway client IDs from that environment. The allowlist must
+be a collection of individual IDs, never a bare string, a wildcard or the browser client.
+Configure the application's own issuer, project and organization. An explicit resource owner
+on an exchanged token must agree with that organization. Some exchanges omit this claim.
+They still require an exact project audience and a role in that project.
+
+The reference app validates these settings before startup, keeps cookies secure and
+host-only, verifies the origin of browser writes and logout, and limits the test user
+to explicit local development. Copy these deployment checks along with the session routes.
+
 ## Linking accounts from before Charon
 With `google_sub=True`, `Identity.google_sub` is the player's Google `sub`, read from the
 verified ID token. An app keys its accounts by Charon's `subject`; on a subject's first sign-in

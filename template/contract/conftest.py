@@ -64,6 +64,8 @@ def app_url(idp, tmp_path_factory):
     env = {
         **os.environ,
         "PUBLIC_URL": url,
+        "APP_DEVELOPMENT": "1",
+        "AUTH_ORG_ID": "org-players",
         "AUTH_ISSUER": idp.issuer,
         "AUTH_CLIENT_ID": CLIENT_ID,
         "AUTH_PROJECT_ID": PROJECT,
@@ -86,6 +88,8 @@ def app_url(idp, tmp_path_factory):
             f"-e{key}={env[key]}"
             for key in (
                 "PUBLIC_URL",
+                "APP_DEVELOPMENT",
+                "AUTH_ORG_ID",
                 "AUTH_ISSUER",
                 "AUTH_CLIENT_ID",
                 "AUTH_PROJECT_ID",
@@ -164,4 +168,6 @@ def sign_in(
     authorize = httpx.get(start.headers["location"], follow_redirects=False, timeout=10)
     assert authorize.status_code == 302, authorize.text
     parts = urlsplit(authorize.headers["location"])
-    return browser.get(f"{parts.path}?{parts.query}")
+    done = browser.get(f"{parts.path}?{parts.query}")
+    browser.headers["Origin"] = str(browser.base_url).rstrip("/")
+    return done

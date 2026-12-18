@@ -27,6 +27,7 @@ def auth_config() -> AppConfig | None:
         token_auth="none",  # a public client: PKCE, no secret
         redirect_uri=f"{config.PUBLIC_URL}/api/auth/callback",
         project_id=config.AUTH_PROJECT_ID,
+        org_id=config.AUTH_ORG_ID,
         state_secret=bytes.fromhex(config.AUTH_STATE_SECRET),
     )
 
@@ -42,8 +43,8 @@ sessions = BrowserSessions(
     app="reference",
     config=lambda: auth_config(),
     store=_store,
-    secure_cookies=lambda: config.SECURE_COOKIES,
-    dev_subject=lambda: config.DEV_USER,
+    secure_cookies=lambda: not config.DEVELOPMENT or config.SECURE_COOKIES,
+    dev_subject=lambda: config.DEV_USER if config.DEVELOPMENT else None,
     app_name="the reference app",
 )
 router = sessions.router

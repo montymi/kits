@@ -257,3 +257,32 @@ class TestFastapi:
 
         with pytest.raises(ValueError):
             require("owner", lambda _request: None)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"app": None},
+        {"project_id": "*"},
+        {"client_id": "a b"},
+        {"org_id": " "},
+        {"client_secret": None},
+        {"state_secret": "a" * 64},
+        {"redirect_uri": "https://name@chess.test/api/auth/callback"},
+        {"redirect_uri": "https://chess.test/api/auth/callback#fragment"},
+    ],
+)
+def test_registration_requires_real_ids_and_exact_callback(cfg, bad):
+    with pytest.raises(ConfigError):
+        replace(cfg, **bad)
+
+
+def test_bad_discovery_issuer_is_rejected_before_contact():
+    def unexpected(request):
+        pytest.fail("invalid issuer reached the network")
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(unexpected)) as client,
+        pytest.raises(ConfigError),
+    ):
+        discover("http://provider.example", http=client)

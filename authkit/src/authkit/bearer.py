@@ -17,6 +17,7 @@ alone**. :func:`verify_access_token` accepts exactly that and nothing else:
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
@@ -27,6 +28,7 @@ from authkit.config import AppConfig
 from authkit.errors import ConfigError, SignInFailed
 from authkit.roles import has_role, parse_roles
 from authkit.tokens import KeySource
+from authkit.zitadel import ORG_CLAIM
 
 logger = logging.getLogger("authkit")
 
@@ -48,6 +50,20 @@ class Bearer:
         return has_role(self.roles, needed)
 
 
+def gateway_clients(cfg: AppConfig, clients: Collection[str]) -> frozenset[str]:
+    """Freeze this deployment's allowlist. A single string is never a collection of IDs."""
+    if (
+        not clients
+        or isinstance(clients, str | bytes)
+        or any(
+            not isinstance(c, str) or not re.fullmatch(r"[^*,\s]+", c) or c == cfg.client_id
+            for c in clients
+        )
+    ):
+        raise ConfigError("clients: name this environment's distinct gateway clients")
+    return frozenset(clients)
+
+
 def verify_access_token(
     cfg: AppConfig,
     token: str,
@@ -67,9 +83,7 @@ def verify_access_token(
         SignInFailed: If the token is not one this app accepts. The reason is logged, not
             returned, so a caller learns nothing about which check failed.
     """
-    trusted = frozenset(c for c in clients if isinstance(c, str) and c.strip())
-    if not trusted:
-        raise ConfigError("clients: name the gateway clients this app trusts")
+    trusted = gateway_clients(cfg, clients)
     if not isinstance(token, str) or not token.strip():
         raise SignInFailed("empty token")
 
@@ -94,8 +108,11 @@ def verify_access_token(
     aud = claims["aud"]
     if (aud if isinstance(aud, list) else [aud]) != [cfg.project_id]:
         raise refuse("audience_not_exactly_this_app")
-    if claims.get("client_id") not in trusted:
+    if not isinstance(claims["client_id"], str) or claims["client_id"] not in trusted:
         raise refuse("untrusted_client")
+    # The exchange can omit the resource owner. Never accept an explicit mismatch.
+    if cfg.org_id and ORG_CLAIM in claims and claims[ORG_CLAIM] != cfg.org_id:
+        raise refuse("wrong_organization")
     lifetime = (
         claims["exp"] - claims["iat"]
         if all(isinstance(claims[k], int) for k in ("exp", "iat"))
