@@ -318,3 +318,28 @@ def test_withdrawal_during_refresh_cannot_restore_access(
 def test_custom_read_window_can_only_tighten_the_policy(age, cfg, store):
     with pytest.raises(ValueError):
         BrowserSessions(app="chess", config=lambda: cfg, store=lambda: store, role_age_s=age)
+
+
+@pytest.mark.parametrize(
+    ("role", "window", "deadline"),
+    [("player", RENEW_AFTER_S, RENEW_AFTER_S), ("player", 30, 30), ("admin", RENEW_AFTER_S, 60)],
+)
+def test_read_deadline_survives_an_early_request(
+    client, sessions, store, idp, monkeypatch, role, window, deadline
+):
+    from types import SimpleNamespace
+
+    import authkit.sessions as module
+
+    sessions.role = role
+    sessions.role_age_s = window
+    idp.roles = {role: {"org-1": "players.auth.test"}}
+    assert sign_in(client, idp).status_code == 303
+    row = next(iter(store.rows.values()))
+    clock = SimpleNamespace(now=row.renewed_at + deadline - 1)
+    monkeypatch.setattr(module, "time", SimpleNamespace(time=lambda: clock.now))
+    idp.roles = {}
+    assert client.get("/private").status_code == 200
+    clock.now += 1
+    assert client.get("/private").status_code == 401
+    assert not store.rows

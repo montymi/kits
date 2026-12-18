@@ -1,6 +1,6 @@
 {
   "name": "@montymi/authkit",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "description": "Sign-in against the montymi network for TypeScript: the OIDC flow, sessions, sealed cookies and the signed sign-in document. The same contract as the Python authkit, held to the same signed test vectors. Ships compiled JavaScript with types, so plain Node and any bundler can import it.",
   "license": "MIT",

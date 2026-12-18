@@ -2,8 +2,8 @@
   "montymi": 1,
   "kits": {
     "authkit": {
-      "floor": "0.2.0",
-      "why": "network.signin pins Styx's issuer and finds a non-public app only by its address; unguarded_routes checks routes inside included routers"
+      "floor": "0.4.1",
+      "why": "Python AuthKit checks registration before cached browser access, bounds role freshness and validates gateway clients and organization claims"
     }
   }
 }

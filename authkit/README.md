@@ -110,6 +110,19 @@ MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a g
 `current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
 `<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
 
+### Upgrading to 0.4.1
+
+In Python, `BrowserSessions` checks the registration on each request and rechecks roles
+at 60 seconds for writes and elevated roles. Player reads keep a 15-minute ceiling.
+For sensitive reads, pass `role_age_s=60` or a shorter positive interval. Share one
+session store across workers. Its renewal must update only a live row. Return `None`
+from the configuration getter when a signed registration expires or is withdrawn.
+
+Before rollout, check that each gateway client ID is distinct from the browser client.
+Use exact string IDs, a byte string for the state secret and a registered callback URL.
+For an issuer without organizations, omit `org_id` or use the empty string.
+An explicit token organization must match the configured organization.
+
 ### Say which kits run (`authkit.kits`)
 
 Hades reads `/.well-known/montymi/kits.json` from every app and checks it against the network's
