@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kit: [authkit, langkit, coachkit, designkit]
+        kit: [authkit, langkit, coachkit, designkit, observationkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,7 +94,7 @@ jobs:
           python-version: "3.13"
       - name: Build every kit
         run: |
-          for kit in authkit langkit coachkit designkit; do scripts/kit.sh build "$kit" dist; done
+          for kit in authkit langkit coachkit designkit observationkit; do scripts/kit.sh build "$kit" dist; done
           ls dist
       - run: scripts/template.sh artifacts dist
       # The other direction: a real app we did not write for the gate (next-template, on its own
@@ -135,3 +135,25 @@ jobs:
           path: ${{ runner.temp }}/cryptokit-conformance/evidence/
           if-no-files-found: error
           retention-days: 30
+
+  observationkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: scripts/kit.sh build observationkit dist
+      - run: bash observationkit/ci/conformance.sh dist "$RUNNER_TEMP/observationkit"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: observationkit-${{ matrix.python }}
+          path: ${{ runner.temp }}/observationkit/
+          if-no-files-found: error
