@@ -4,7 +4,8 @@
 //! performs no enrollment, authorization, claim or execution.
 
 use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair, PqdsaKeyPair, ML_DSA_65_SIGNING};
-use montymi_cryptokit::{key_id, transcript, TrustedKeys};
+use montymi_cryptokit::{key_id, transcript, HybridProof, TrustedKeys, PROFILE};
+use montymi_cryptokit::wire::{encode_envelope, verify_envelope};
 use std::{env, error::Error, fs, io, io::Write, path::PathBuf};
 
 fn run() -> Result<(), Box<dyn Error>> {
@@ -48,6 +49,20 @@ fn run() -> Result<(), Box<dyn Error>> {
         .map_err(|_| io::Error::other("fixture ML-DSA-65 signing failed"))?;
     pq_signature.truncate(used);
     let epoch = keys.epoch.to_string();
+    let proof = HybridProof {
+        profile: PROFILE,
+        key_id: &id,
+        epoch: keys.epoch,
+        ed25519: ed_signature.as_ref(),
+        mldsa65: &pq_signature,
+    };
+    let envelope = encode_envelope(&payload, &proof)
+        .map_err(|_| io::Error::other("fixture envelope encoding failed"))?;
+    let verified_payload = verify_envelope(&keys, purpose, &envelope)
+        .map_err(|_| io::Error::other("fixture envelope verification failed"))?;
+    if verified_payload != payload {
+        return Err(io::Error::other("fixture envelope changed payload bytes").into());
+    }
 
     // A new directory prevents a stale file or a private key from becoming part
     // of the exported fixture. Every exported value below is public test data.
@@ -62,6 +77,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         ("key-id", id.as_bytes()),
         ("purpose", purpose.as_bytes()),
         ("epoch", epoch.as_bytes()),
+        ("envelope.json", envelope.as_slice()),
     ] {
         let mut file = fs::OpenOptions::new()
             .write(true)
@@ -69,7 +85,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             .open(out.join(name))?;
         file.write_all(value)?;
     }
-    println!("exported nine public fixture files; disposable private keys were not exported");
+    println!("exported ten public fixture files; disposable private keys were not exported");
     Ok(())
 }
 
