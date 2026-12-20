@@ -29,20 +29,42 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def committed_input_source(repo: Path, inputs: list[Path]) -> str:
+    """Bind the resolver's exact input bytes to a committed source snapshot."""
+    source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", source):
+        raise SystemExit("Cannot identify the lock-generation source commit")
+    for path in inputs:
+        relative = path.relative_to(repo).as_posix()
+        try:
+            committed = subprocess.check_output(
+                ["git", "show", f"{source}:{relative}"], cwd=repo, stderr=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError:
+            raise SystemExit(f"Lock-generation input is not committed at HEAD: {relative}") from None
+        if path.read_bytes() != committed:
+            raise SystemExit(f"Lock-generation input differs from HEAD: {relative}")
+    return source
+
+
 def generate(python_minor: str, output_dir: Path, upgrade: bool) -> None:
     actual_minor = f"{sys.version_info.major}.{sys.version_info.minor}"
     if platform.python_implementation() != "CPython" or actual_minor != python_minor:
         raise SystemExit(f"Run this command with CPython {python_minor}; found {platform.python_version()}")
     if sys.platform != "linux" or platform.machine() != "x86_64":
         raise SystemExit("Generate these runner-specific locks on Linux x86_64")
+    suffix = PYTHONS[python_minor]
+    inputs = [CI / f"requirements-{suffix}.in", REPO / "authkit" / "pyproject.toml", ROOT / "pyproject.toml"]
+    tracked_inputs = [*inputs, CI / "requirements-build.in", Path(__file__).resolve()]
+    # Only these inputs need a committed snapshot. Unrelated edits and generated
+    # output files may remain in the checkout without changing their provenance.
+    source = committed_input_source(REPO, tracked_inputs)
     version = subprocess.check_output(["uv", "--version"], text=True).split()
     if len(version) < 2 or version[:2] != ["uv", UV_VERSION]:
         raise SystemExit(f"Lock generation requires uv {UV_VERSION}")
 
-    suffix = PYTHONS[python_minor]
     output_dir.mkdir(parents=True, exist_ok=True)
     lock = output_dir / f"requirements-{suffix}.txt"
-    inputs = [CI / f"requirements-{suffix}.in", REPO / "authkit" / "pyproject.toml", ROOT / "pyproject.toml"]
     command = [
         "uv", "--no-config", "pip", "compile", *(str(path.relative_to(REPO)) for path in inputs),
         "--python", sys.executable,
@@ -73,10 +95,6 @@ def generate(python_minor: str, output_dir: Path, upgrade: bool) -> None:
     for line in lock.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.lstrip().startswith("#") and ";" in line:
             raise SystemExit("Runner-specific lock contains an unresolved environment marker")
-    source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", source):
-        raise SystemExit("Cannot identify the lock-generation source commit")
-    tracked_inputs = [*inputs, CI / "requirements-build.in", Path(__file__).resolve()]
     metadata = {
         "schema": "cryptokit.python-lock-generation/1",
         "generated_from_commit": source,
