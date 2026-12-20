@@ -182,7 +182,11 @@ jobs:
   # already out, so a failure here is an alarm: fix forward, or raise the floor and say why.
   verify:
     needs: [build, release]
-    if: needs.build.outputs.python == 'true' || needs.build.outputs.web == 'true'
+    # An intentionally skipped proof-floor must not suppress verification of
+    # another kit after its build and protected publication both succeeded.
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.release.result == 'success' &&
+      (needs.build.outputs.python == 'true' || needs.build.outputs.web == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
