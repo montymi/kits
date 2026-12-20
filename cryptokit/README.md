@@ -37,9 +37,28 @@ No protected operation should depend on an IdP-issued role alone (#19).
 
 The CI job builds CryptoKit and AuthKit wheels, installs those candidate distributions,
 and confirms that the imported modules do not come from editable source directories.
-It exercises the verification and error contracts on Python 3.11 / cryptography 48.0.0
-and Python 3.13 / cryptography 51.0.1. The latter job also passes public fixtures to
-the Rust verifier. No production private material is involved.
+It exercises the verification and error contracts in the two locked environments
+below. The newer environment also passes both public fixtures to the Rust verifier.
+No production private material is involved.
+
+| Environment | CPython | cryptography | Dependency lock |
+| --- | --- | --- | --- |
+| Minimum supported backend | 3.11.18 | 48.0.0 | `ci/requirements-py311.txt` |
+| Newer backend | 3.13.18 | 51.0.1 | `ci/requirements-py313.txt` |
+
+These locks target Ubuntu 24.04 / Linux x86_64 and include the build tools and
+transitive AuthKit dependencies. Each job creates a fresh virtual environment and
+requires exact versions and SHA256 hashes for every third-party package. Candidate
+wheels are built with build isolation and dependency resolution disabled, then
+installed locally without an index or dependency resolution. `pip check` and the
+provenance recorder check the resulting environment. Package metadata retains its
+supported version ranges; these CI locks do not narrow the consumer API contract.
+
+Rust uses `rust/rust-toolchain.toml` (1.100.1) and the committed `rust/Cargo.lock`.
+Run Cargo from `cryptokit/rust` so rustup selects the nested pin. Both interoperability
+runs use `cargo test --locked`, which refuses changes to the reviewed dependency
+resolution. The runner's native C/CMake tools and OS image are not pinned by these
+files; this is dependency reproducibility, not a byte-identical native-build claim.
 
 The supported dependency floor is cryptography 48.0.0. Version 47 exposed the Python
 API but its ordinary OpenSSL wheels could not perform ML-DSA operations. Version 48
@@ -50,18 +69,78 @@ establish backend capability. A production integration must check that capabilit
 before accepting protected work.
 
 ```sh
-python -m pip wheel --no-deps --wheel-dir dist/cryptokit-demo ./cryptokit ./authkit
-python -m pip install dist/cryptokit-demo/*.whl
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip --isolated install --require-hashes --only-binary=:all: \
+  -r cryptokit/ci/requirements-py313.txt
+python -m pip --isolated wheel --no-index --no-deps --no-build-isolation \
+  --wheel-dir dist/cryptokit-demo ./cryptokit ./authkit
+python -m pip --isolated install --no-index --no-deps dist/cryptokit-demo/*.whl
+python -m pip check
 python cryptokit/tests/check_installed.py
 python -m unittest discover -s cryptokit/tests
 export CRYPTOKIT_VECTOR_DIR="$(mktemp -d)"
 python cryptokit/tests/emit_vector.py "$CRYPTOKIT_VECTOR_DIR"
-cargo test --manifest-path cryptokit/rust/Cargo.toml
+(cd cryptokit/rust && cargo test --locked)
 ```
 
-Run these commands from the repository root in a fresh virtual environment. The
-standalone CI job validates the packaged CryptoKit consumer; the general template
-and external JavaScript consumer gates still cover their existing integrations.
+Run these commands from the repository root with CPython 3.13.18 on the target
+platform. The standalone CI job validates the packaged CryptoKit consumer; the
+general template and external JavaScript consumer gates retain their own existing
+integrations and are outside these lockfiles' scope.
+
+### Conformance evidence
+
+After all checks pass, each job uploads `cryptokit-conformance-<variant>-<attempt>`
+with both candidate wheels, the applicable lock files, and `provenance.json`. The
+record includes the actual checkout commit, separate PR head/base and CI event
+commits, run identity, exact Python and package versions, loaded crypto backend,
+lock/generation-manifest hashes, and candidate-wheel digests. The Rust leg also
+records the compiler, Cargo, toolchain pin and Cargo dependency/checksum inventory.
+
+The recorder verifies the lock-generation inputs against the current checkout,
+the exact interpreter and installed distribution set, and each candidate wheel's
+digest against pip's installed archive metadata. It refuses an incomplete or
+inconsistent record. Local runner paths and environment contents are not emitted.
+The checkout must be clean; keep generated outputs in ignored `dist/` or a temporary
+directory. To produce the same record locally after both interoperability runs:
+
+```sh
+python cryptokit/ci/provenance.py \
+  --wheel-dir dist/cryptokit-demo \
+  --python-lock cryptokit/ci/requirements-py313.txt \
+  --rust-manifest cryptokit/rust/Cargo.toml --rust-lock cryptokit/rust/Cargo.lock \
+  --output dist/cryptokit-demo/provenance.json
+```
+
+This JSON is inspectable evidence from the conformance job. It is not an
+authenticated attestation, independent approval, production receipt or proof of
+byte-identical builds. The wheel artifacts remain unpublished test candidates.
+
+### Updating the locks
+
+Normal CI only installs committed locks. Generate updates separately with the
+matching Python patch on Linux x86_64, using a clean checkout and a separate
+maintenance environment containing `uv==0.13.15`:
+
+```sh
+python cryptokit/ci/generate-python-locks.py --python-version 3.13 \
+  --upgrade --output-dir /tmp/cryptokit-lock-review
+```
+
+Repeat in CPython 3.11.18 for `--python-version 3.11`. Review and commit each `.txt`
+with its `.metadata.json` companion. Commit changes to the resolver inputs/helper
+before generation; the helper requires those bytes to match the named Git commit.
+The generator records its pinned resolver,
+target, actual checkout commit, input/helper hashes and output hash. A GitHub PR
+checkout may be a merge commit; that generation commit is retained separately from
+the later conformance source and PR head. Keep the test environment free of the
+maintenance resolver so its installed packages still match the lock exactly.
+
+For Rust, run `cargo generate-lockfile` from `cryptokit/rust`, review registry
+sources/checksums and the resolved dependency closure, then run the existing tests
+with `--locked`. Dependency changes require a reviewed PR and fresh conformance
+evidence; they do not initiate package publication or runtime adoption.
 
 ## Existing-operation conformance demonstration
 
@@ -83,7 +162,7 @@ public keys, signatures, the payload, transcript, purpose and epoch for Rust ver
 ```sh
 export CRYPTOKIT_VECTOR_DIR="$(mktemp -d)"
 python cryptokit/examples/admission_demo.py --vector-dir "$CRYPTOKIT_VECTOR_DIR"
-cargo test --manifest-path cryptokit/rust/Cargo.toml
+(cd cryptokit/rust && cargo test --locked)
 ```
 
 The output explicitly labels owner enrollment, business authorization, live claims and
@@ -102,7 +181,8 @@ signed sign-in code is untouched. CryptoKit is not added to release automation y
 
 - Close the deployed inventory/threat model gate (#17), review the provisional profile
   and dependency provenance, and add fixed external known-answer and bidirectional
-  cross-language vectors. Lock and audit release dependencies.
+  cross-language vectors. CI conformance dependencies are locked; release dependency
+  and provenance review remain required.
 - Design strict wire decoding, trusted key registration/rotation/recovery and replay
   controls (#19); verify forged IdP claims cannot grant protected authority.
 - Integrate protected catalog/admission/approval execution paths (#21); preserve
