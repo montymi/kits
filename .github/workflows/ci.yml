@@ -103,3 +103,42 @@ jobs:
         with:
           node-version: 24
       - run: scripts/consumer.sh dist
+
+  # Experimental #18: independent of published kit versions or production login.
+  cryptokit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.11"
+            cryptography: "48.0.0"
+          - python: "3.13"
+            cryptography: "51.0.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build candidate wheels
+        run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/cryptokit-dist" ./cryptokit ./authkit
+      - name: Install the candidate consumer
+        env:
+          CRYPTOGRAPHY_VERSION: ${{ matrix.cryptography }}
+        run: python -m pip install "cryptography==$CRYPTOGRAPHY_VERSION" "$RUNNER_TEMP/cryptokit-dist/"*.whl
+      - run: python cryptokit/tests/check_installed.py
+      - run: python -m unittest discover -s cryptokit/tests
+      - name: Existing admission contract through packaged CryptoKit and AuthKit
+        run: |
+          python cryptokit/examples/admission_demo.py \
+            --vector-dir "$RUNNER_TEMP/admission-vector"
+      - run: |
+          export CRYPTOKIT_VECTOR_DIR="$RUNNER_TEMP/cryptokit-vector"
+          python cryptokit/tests/emit_vector.py "$CRYPTOKIT_VECTOR_DIR"
+          cargo test --manifest-path cryptokit/rust/Cargo.toml
+          export CRYPTOKIT_VECTOR_DIR="$RUNNER_TEMP/admission-vector"
+          cargo test --manifest-path cryptokit/rust/Cargo.toml
+        if: matrix.python == '3.13'

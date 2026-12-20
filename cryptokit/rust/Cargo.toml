@@ -1,0 +1,8 @@
+[package]
+name = "montymi-cryptokit"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+aws-lc-rs = "=1.20.0"
