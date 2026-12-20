@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 
 from langkit import conformance
@@ -101,3 +103,54 @@ def test_post_check_matches_get_and_never_runs_the_write(app_url, idp):
             headers=_bearer(idp, subject="body-check"),
         )
         assert notes.json()["result"]["notes"] == []
+
+
+
+def test_rejected_agent_credentials_never_write_or_consume_key(app_url, idp):
+    """Use real signed fixture JWTs against the HTTP boundary, not mocked guards."""
+    subject = "negative-boundary-canary"
+    url = f"{app_url}/styx/run"
+    accepted = _bearer(idp, subject=subject)
+    read = {"q": "notes", "expect": "read", "canonical": "notes"}
+    sentence = 'add "boundary canary"'
+    dry = httpx.post(
+        url, json={"q": sentence, "expect": "write", "canonical": sentence, "dry": True},
+        headers=accepted, timeout=10,
+    )
+    assert dry.status_code == 200
+    write = {
+        "q": sentence, "expect": "write", "canonical": sentence,
+        "version": dry.json()["version"], "idempotency_key": "negative-boundary-key",
+    }
+    now = int(time.time())
+    cases = [
+        ("missing", {}, 401),
+        ("malformed", {"authorization": "Bearer not-a-jwt"}, 401),
+        ("wrong audience", _bearer(idp, subject=subject, aud=["another-project"]), 401),
+        ("multi audience", _bearer(idp, subject=subject,
+                                  aud=["proj-reference", "another-project"]), 401),
+        ("expired", _bearer(idp, subject=subject, iat=now - 1200,
+                            nbf=now - 1200, exp=now - 600), 401),
+        ("untrusted service client", _bearer(idp, subject=subject,
+                                            client_id="untrusted-service"), 401),
+        ("browser client", _bearer(idp, subject=subject, client_id="reference-client"), 401),
+        ("role denied", _bearer(idp, subject=subject,
+                                **{"urn:zitadel:iam:org:project:proj-reference:roles": {}}), 403),
+    ]
+    for label, headers, expected in cases:
+        for body in (read, write):
+            got = httpx.post(url, json=body, headers=headers, timeout=10)
+            assert got.status_code == expected, label
+
+    before = httpx.post(url, json=read, headers=accepted, timeout=10)
+    assert before.status_code == 200
+    assert before.json()["result"]["notes"] == []
+
+    # A valid caller can use the exact same version/key: denied attempts neither
+    # committed a write nor claimed the idempotency key.
+    positive = httpx.post(url, json=write, headers=accepted, timeout=10)
+    assert positive.status_code == 200
+    assert not positive.json().get("replayed")
+    after = httpx.post(url, json=read, headers=accepted, timeout=10)
+    assert after.status_code == 200
+    assert [note["body"] for note in after.json()["result"]["notes"]] == ["boundary canary"]
