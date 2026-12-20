@@ -106,16 +106,16 @@ jobs:
 
   # Experimental #18: independent of published kit versions or production login.
   cryptokit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - python: "3.11"
-            cryptography: "48.0.0"
-          - python: "3.13"
-            cryptography: "51.0.1"
+          - python: "3.11.18"
+            variant: py311
+          - python: "3.13.18"
+            variant: py313
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,22 +123,65 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+      - name: Install the reviewed dependency environment
+        run: |
+          python -m venv "$RUNNER_TEMP/cryptokit-env"
+          "$RUNNER_TEMP/cryptokit-env/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --index-url https://pypi.org/simple --require-hashes --only-binary=:all: \
+            -r "cryptokit/ci/requirements-${{ matrix.variant }}.txt"
+          printf '%s\n' "$RUNNER_TEMP/cryptokit-env/bin" >> "$GITHUB_PATH"
       - name: Build candidate wheels
-        run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/cryptokit-dist" ./cryptokit ./authkit
+        run: |
+          python -m pip --isolated --disable-pip-version-check wheel \
+            --no-index --no-deps --no-build-isolation \
+            --wheel-dir "$RUNNER_TEMP/cryptokit-dist" ./cryptokit ./authkit
       - name: Install the candidate consumer
-        env:
-          CRYPTOGRAPHY_VERSION: ${{ matrix.cryptography }}
-        run: python -m pip install "cryptography==$CRYPTOGRAPHY_VERSION" "$RUNNER_TEMP/cryptokit-dist/"*.whl
+        run: |
+          python -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps "$RUNNER_TEMP/cryptokit-dist/"*.whl
+          python -m pip check
       - run: python cryptokit/tests/check_installed.py
       - run: python -m unittest discover -s cryptokit/tests
       - name: Existing admission contract through packaged CryptoKit and AuthKit
         run: |
           python cryptokit/examples/admission_demo.py \
             --vector-dir "$RUNNER_TEMP/admission-vector"
-      - run: |
+      - name: Generate the original public interoperability fixture
+        if: matrix.variant == 'py313'
+        run: python cryptokit/tests/emit_vector.py "$RUNNER_TEMP/cryptokit-vector"
+      - name: Verify both fixtures with the pinned Rust toolchain and lock
+        if: matrix.variant == 'py313'
+        working-directory: cryptokit/rust
+        run: |
           export CRYPTOKIT_VECTOR_DIR="$RUNNER_TEMP/cryptokit-vector"
-          python cryptokit/tests/emit_vector.py "$CRYPTOKIT_VECTOR_DIR"
-          cargo test --manifest-path cryptokit/rust/Cargo.toml
+          cargo test --locked
           export CRYPTOKIT_VECTOR_DIR="$RUNNER_TEMP/admission-vector"
-          cargo test --manifest-path cryptokit/rust/Cargo.toml
-        if: matrix.python == '3.13'
+          cargo test --locked
+      - name: Record the installed conformance inputs
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          rust_args=()
+          if [ "$VARIANT" = py313 ]; then
+            rust_args=(--rust-manifest cryptokit/rust/Cargo.toml --rust-lock cryptokit/rust/Cargo.lock)
+          fi
+          python cryptokit/ci/provenance.py \
+            --wheel-dir "$RUNNER_TEMP/cryptokit-dist" \
+            --python-lock "cryptokit/ci/requirements-$VARIANT.txt" \
+            --output "$RUNNER_TEMP/cryptokit-evidence/provenance.json" \
+            --pr-head-sha "$PR_HEAD_SHA" --pr-base-sha "$PR_BASE_SHA" \
+            "${rust_args[@]}"
+          cp "$RUNNER_TEMP/cryptokit-dist/"*.whl "$RUNNER_TEMP/cryptokit-evidence/"
+          cp "cryptokit/ci/requirements-$VARIANT.txt" \
+            "cryptokit/ci/requirements-$VARIANT.metadata.json" "$RUNNER_TEMP/cryptokit-evidence/"
+          if [ "$VARIANT" = py313 ]; then
+            cp cryptokit/rust/Cargo.lock cryptokit/rust/rust-toolchain.toml "$RUNNER_TEMP/cryptokit-evidence/"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cryptokit-conformance-${{ matrix.variant }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cryptokit-evidence/
+          if-no-files-found: error
+          retention-days: 30
