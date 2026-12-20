@@ -110,6 +110,21 @@ MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a g
 `current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
 `<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
 
+### Upgrading to 0.5.0
+
+The optional `authkit.proofs` adapter verifies serialized CryptoKit evidence and
+returns its exact payload bytes. Install the separately released `montymi-cryptokit`
+wheel with its release checksum when enabling this adapter; existing OIDC and
+session callers do not need it. A missing verifier or invalid proof raises
+`NotPermitted`.
+
+Supply the trusted key pair, epoch and expected operation purpose independently of
+the incoming envelope. Apply the application's existing authority, audience, expiry
+and replay rules after verification. A verified proof alone grants no permission.
+The [CryptoKit transport and release contract](../cryptokit/README.md) defines the
+experimental profile and conformance evidence. This release does not activate the
+profile on existing sign-in or protected execution routes.
+
 ### Upgrading to 0.4.1
 
 In Python, `BrowserSessions` checks the registration on each request and rechecks roles

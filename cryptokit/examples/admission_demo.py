@@ -12,11 +12,12 @@ import hashlib
 import json
 from pathlib import Path
 
+from authkit.proofs import verify_protected_envelope, verify_protected_proof
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
-from authkit.proofs import verify_protected_proof
 from cryptokit import PROFILE, HybridProof, TrustedKeys, transcript, verify_hybrid
+from cryptokit.wire import encode_envelope, verify_envelope
 
 FIXTURE = Path(__file__).parent / "fixtures" / "symphony-admission.json"
 PURPOSE = "symphony.admission.v1"
@@ -58,29 +59,36 @@ def demonstrate(vector_dir: Path | None = None) -> dict:
     keys = TrustedKeys(ed.public_key().public_bytes_raw(), pq.public_key().public_bytes_raw(), 7)
     message = transcript(keys, PURPOSE, payload)
     proof = HybridProof(PROFILE, keys.key_id, keys.epoch, ed.sign(message), pq.sign(message))
+    envelope = encode_envelope(payload, proof)
 
     verify_hybrid(keys, PURPOSE, payload, proof)
     verify_protected_proof(keys, PURPOSE, payload, proof)
+    verified_payload = verify_envelope(keys, PURPOSE, envelope)
+    adapter_payload = verify_protected_envelope(keys, PURPOSE, envelope)
+    if verified_payload != payload or adapter_payload != payload:
+        raise RuntimeError("serialized verification changed the pinned payload bytes")
 
-    # Interpret exactly the bytes passed to both verifiers. Do not reserialize the operation.
-    statement = json.loads(payload)
+    # Interpret bytes returned by the verifier before correlating admission data.
+    # Caller acceptance policy remains separate; this fixture confers no authority.
+    statement = json.loads(verified_payload)
     binding = correlation_fields(statement)
     if statement["type"] != "symphony.admission/1" or binding != fixture["binding"]:
         raise RuntimeError("the pinned fixture no longer has its recorded operation binding")
 
+    public_inputs = {
+        "ed.pub": keys.ed25519,
+        "pq.pub": keys.mldsa65,
+        "ed.sig": proof.ed25519,
+        "pq.sig": proof.mldsa65,
+        "payload": payload,
+        "transcript": message,
+        "key-id": keys.key_id.encode("ascii"),
+        "purpose": PURPOSE.encode("ascii"),
+        "epoch": str(keys.epoch).encode("ascii"),
+        "envelope.json": envelope,
+    }
     if vector_dir is not None:
         vector_dir.mkdir(parents=True, exist_ok=True)
-        public_inputs = {
-            "ed.pub": keys.ed25519,
-            "pq.pub": keys.mldsa65,
-            "ed.sig": proof.ed25519,
-            "pq.sig": proof.mldsa65,
-            "payload": payload,
-            "transcript": message,
-            "key-id": keys.key_id.encode("ascii"),
-            "purpose": PURPOSE.encode("ascii"),
-            "epoch": str(keys.epoch).encode("ascii"),
-        }
         for name, value in public_inputs.items():
             (vector_dir / name).write_bytes(value)
 
@@ -97,7 +105,13 @@ def demonstrate(vector_dir: Path | None = None) -> dict:
             "pinned_payload_bytes": "matched",
             "cryptokit_verification": "passed",
             "authkit_adapter": "passed",
+            "cryptokit_wire_verification": "passed",
+            "authkit_wire_adapter": "passed",
             "fixture_binding": "matched",
+        },
+        "files": {
+            name: {"sha256": hashlib.sha256(value).hexdigest(), "size": len(value)}
+            for name, value in sorted(public_inputs.items())
         },
         "authority": {
             "key_association": "disposable_test_pair",
@@ -112,7 +126,9 @@ def demonstrate(vector_dir: Path | None = None) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vector-dir", type=Path, help="Export public Rust interoperability inputs")
+    parser.add_argument(
+        "--vector-dir", type=Path, help="Export public Rust interoperability inputs"
+    )
     args = parser.parse_args()
     print(json.dumps(demonstrate(args.vector_dir), indent=2, sort_keys=True))
 

@@ -4,10 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "montymi-cryptokit"
-version = "0.0.1"
+version = "0.1.0"
 description = "Experimental, verify-only protected-proof foundation for Styx"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
 dependencies = ["cryptography>=48,<52"]
+
+[project.urls]
+Source = "https://github.com/montymi/kits/tree/main/cryptokit"
+Security = "https://github.com/montymi/kits/blob/main/SECURITY.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

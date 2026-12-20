@@ -1,5 +1,7 @@
 //! Experimental verify-only hybrid proof foundation. Never selects policy from a proof.
 
+pub mod wire;
+
 use aws_lc_rs::{
     digest::{digest, SHA384},
     signature::{UnparsedPublicKey, ED25519, ML_DSA_65},

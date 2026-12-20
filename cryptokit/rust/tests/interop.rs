@@ -1,4 +1,5 @@
 use montymi_cryptokit::{key_id, transcript, verify_hybrid, HybridProof, TrustedKeys, PROFILE};
+use montymi_cryptokit::wire::{decode_envelope, encode_envelope, verify_envelope};
 use std::{fs, path::PathBuf};
 
 #[test]
@@ -22,6 +23,15 @@ fn python_generated_signatures_verify_and_fail_closed() {
     assert_eq!(key_id(&keys).unwrap(), id);
     assert_eq!(transcript(&keys, purpose, &payload).unwrap(), read("transcript"));
     assert!(verify_hybrid(&keys, purpose, &payload, &proof).is_ok());
+    let envelope = read("envelope.json");
+    let decoded = decode_envelope(&envelope).unwrap();
+    assert_eq!(decoded.payload, payload);
+    assert_eq!(decoded.proof.epoch, epoch);
+    assert_eq!(decoded.proof.ed25519, ed_sig);
+    assert_eq!(decoded.proof.mldsa65, pq_sig);
+    assert_eq!(encode_envelope(&payload, &proof).unwrap(), envelope);
+    assert_eq!(verify_envelope(&keys, purpose, &envelope).unwrap(), payload);
+    assert!(verify_envelope(&keys, "hades.release.v1", &envelope).is_err());
     assert!(verify_hybrid(&keys, "hades.release.v1", &payload, &proof).is_err());
     assert!(verify_hybrid(&keys, purpose, b"altered", &proof).is_err());
     for bad in [
@@ -45,4 +55,5 @@ fn python_generated_signatures_verify_and_fail_closed() {
     }
     let changed = TrustedKeys { epoch: 8, ..keys };
     assert!(verify_hybrid(&changed, purpose, &payload, &proof).is_err());
+    assert!(verify_envelope(&changed, purpose, &envelope).is_err());
 }

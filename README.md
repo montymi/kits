@@ -7,6 +7,7 @@ offered as they are, with no support; see [SECURITY.md](SECURITY.md) to report a
 | Kit | Package | What it does |
 |---|---|---|
 | [authkit](authkit/) | `montymi-authkit` | Sign-in, browser sessions and role checks against the network's identity provider |
+| [cryptokit](cryptokit/) | `montymi-cryptokit` | Opt-in experimental hybrid-proof verification and shared Python/Rust conformance; caller policy remains separate |
 | [langkit](langkit/) | `montymi-langkit` | The language contract: grammar, check, run, versions and idempotency |
 | [coachkit](coachkit/) | `montymi-coachkit`, `@montymi/coachkit` | A coach for any skill: spaced practice, training blocks, a daily plan, a push reminder; server and screens |
 | [designkit](designkit/) | `@montymi/designkit` | The design system and reusable next-template configurator: components, tokens, palettes, typography, layout, and JSON import/export |
@@ -38,3 +39,10 @@ Push a tag `<kit>-v<version>` matching the kit's `pyproject.toml` and `package.j
 both and they must agree). `scripts/kit.sh check|test|build <kit>` is what CI and the release run,
 so you can run them yourself. The release workflow tests and builds it, then waits for the owner's approval (the `release` environment) before it
 attests the files and publishes the release.
+
+AuthKit and CryptoKit additionally run the shared, hash-locked
+`cryptokit/ci/conformance.sh` gate against the exact candidate wheels. CryptoKit's
+build uses that helper's locked environment. The protected release publishes those
+tested bytes; the verification job checks published checksums and attestations and
+reruns conformance. See [CryptoKit](cryptokit/README.md) for its experimental profile,
+consumer requirements and production integration boundaries.

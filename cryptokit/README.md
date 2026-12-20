@@ -1,6 +1,6 @@
-# CryptoKit (experimental, #18)
+# CryptoKit 0.1.0 (experimental profile)
 
-This is an additive verification foundation, not a release or a replacement for Zitadel.
+CryptoKit supplies an opt-in verification foundation alongside Zitadel and AuthKit.
 It uses standard library implementations of Ed25519 and pure ML-DSA-65 (FIPS 204,
 empty ML-DSA context), using Python cryptography and Rust AWS-LC. The library selection
 and the exact build still require security review; this is not a claim of FIPS validation,
@@ -25,9 +25,9 @@ pair and epoch. Require one raw 64-byte Ed25519 signature and one raw 3309-byte
 ML-DSA-65 signature. Any invalid component or unavailable backend denies verification.
 
 This is a private experimental profile using DSSE framing, not a standardized
-JOSE/COSE composite algorithm or a new cryptographic primitive. No wire parser or
-production signing API is supplied. Review the profile before assigning a stable
-identifier. Caller-specific canonical serialization and authorization are separate:
+JOSE/COSE composite algorithm or a new cryptographic primitive. The strict transport
+adapter below carries the existing proof without changing its transcript. The library
+remains verify-only; review the profile before assigning a stable identifier. Caller-specific canonical serialization and authorization are separate:
 bind principal/issuer, operation, resource, audience, nonce, expiry and policy version
 in the payload; verify the expected values, consume nonces atomically, and check
 enrollment, revocation and recovery independently. A verified signature is not a grant.
@@ -104,7 +104,8 @@ data or regenerate expected signatures.
 `rust/examples/emit_vector.rs` uses the locked AWS-LC backend to generate disposable
 test keys and sign either the original test operation or an explicitly supplied
 payload. Signing is confined to that example; the production API remains verify-only.
-It requires a new output directory and exports only nine public fixture files.
+It requires a new output directory and exports only ten public fixture files, including
+`envelope.json` with the identical payload and signature components.
 `tests/check_rust_vector.py` compares those files with independently supplied purpose,
 epoch and payload, checks byte-for-byte agreement of the key ID and transcript, then
 verifies both signatures through the installed CryptoKit and AuthKit APIs.
@@ -152,7 +153,8 @@ python cryptokit/ci/provenance.py \
 
 This JSON is inspectable evidence from the conformance job. It is not an
 authenticated attestation, independent approval, production receipt or proof of
-byte-identical builds. The wheel artifacts remain unpublished test candidates.
+byte-identical builds. PR artifacts are test candidates; publication additionally requires
+the protected release environment and GitHub artifact attestation.
 
 ### Updating the locks
 
@@ -210,19 +212,77 @@ profile there. Signing keys exist only in memory and are never exported. The ope
 payload is fixed, but signatures are generated afresh. The separate reference-vector
 tests and Rust-to-Python checks described above provide the other conformance inputs.
 
-AuthKit's experimental `authkit.proofs.verify_protected_proof` adapter is explicitly
-opt-in and denies if the verifier is unavailable; existing login, cookie, JWT and
-signed sign-in code is untouched. CryptoKit is not added to release automation yet.
+AuthKit's `authkit.proofs.verify_protected_proof` and `verify_protected_envelope`
+adapters are explicitly opt-in and deny if the verifier is unavailable. Existing login,
+cookie, JWT and signed sign-in paths keep their established contracts.
 
-## Remaining before acceptance
+## Strict serialized evidence
 
-- Close the deployed inventory/threat model gate (#17), review the provisional profile
-  and dependency provenance. CI conformance dependencies are locked, and fixed
-  external reference vectors and bidirectional checks are included; release dependency
-  and provenance review remain required.
-- Design strict wire decoding, trusted key registration/rotation/recovery and replay
-  controls (#19); verify forged IdP claims cannot grant protected authority.
-- Integrate protected catalog/admission/approval execution paths (#21); preserve
-  legacy-only profiles on existing, explicitly non-protected paths during migration.
-- Adopt the approved release in Charon, Connect, Sesh and CFManager, using existing
-  AuthKit version and vendoring checks. No auto-release, key change or enforcement.
+`cryptokit.wire` in Python and `montymi_cryptokit::wire` in Rust accept exactly five
+string fields. The shape extends the existing Charon/Symphony admission envelope
+convention; it does not change their deployed Ed25519 profile.
+
+| Field | Encoding |
+| --- | --- |
+| `alg` | Exact `montymi-ed25519-mldsa65-prototype-v1` |
+| `epoch` | Positive decimal string through `18446744073709551615`; no leading zero |
+| `kid` | 96 lowercase hexadecimal characters for the existing pair fingerprint |
+| `payload` | Canonical, unpadded base64url of the exact opaque payload bytes |
+| `sig` | Canonical, unpadded base64url of raw Ed25519 signature followed by raw ML-DSA-65 signature |
+
+The fixed signature lengths are 64 and 3309 bytes. Encoding emits compact JSON in
+`alg, epoch, kid, payload, sig` order. Decoding accepts ordinary JSON whitespace and
+field ordering within the 1,402,804-byte envelope cap, but rejects duplicates, unknown
+fields, non-string values, invalid UTF-8, noncanonical base64, and values outside the
+profile bounds. Existing admission callers must retain their tighter 32 KiB payload
+and 64 KiB envelope limits.
+
+```python
+from authkit.proofs import verify_protected_envelope
+
+# Obtain trusted_keys and expected_purpose from the caller's trusted context.
+payload = verify_protected_envelope(trusted_keys, expected_purpose, received_bytes)
+# Apply the existing operation acceptance policy to these exact returned bytes.
+```
+
+`decode_envelope` returns **untrusted evidence**. `verify_envelope` and the AuthKit
+adapter return the exact payload only after the existing verifier accepts both
+components with independently supplied keys, epoch and purpose. Neither API selects
+keys from the incoming envelope, grants a role, or authorizes execution.
+
+`tests/fixtures/hybrid-admission` freezes the public Rust-produced signatures from
+PR #29's verified conformance artifact. Its manifest records the run, source commit,
+artifact digest, original file hashes, and exact encoded envelope hashes. Both
+languages verify it against the separately pinned admission payload. Fresh
+bidirectional checks continue alongside this fixed regression fixture.
+
+## Release and adoption contract
+
+AuthKit 0.5.0 exposes the optional adapter. Install CryptoKit separately from its
+GitHub release wheel with the SHA256 digest in that release's `SHA256SUMS` file;
+AuthKit's ordinary login paths do not acquire a mandatory CryptoKit dependency.
+
+The existing tag/release-request workflow includes CryptoKit. For these two kits it
+runs `ci/conformance.sh` against the exact candidate wheel bytes, preserving the
+locked Python environments, pinned Rust toolchain, external primitive vectors,
+fixed envelope and bidirectional operation fixtures. Release builds retain normal
+AuthKit tests and existing app/browser gates. Publication still requires the
+protected `release` environment and creates an artifact attestation. The release
+verification job downloads the published assets, verifies their checksums and
+attestation, requires wheel hashes to match the prepublication evidence, and reruns
+conformance with those bytes and the exact companion wheel.
+
+Sesh and CFManager continue their existing vendoring mechanism but use immutable
+Kits source and mandatory CI drift checks. They install the separately published
+CryptoKit wheel and exercise the optional adapter through their actual vendored
+AuthKit copy. LangKit retains its independent source and update process.
+
+## Integration boundaries
+
+The deployed inventory/threat model remains #17. Owner enrollment, principal binding,
+key rotation, revocation and recovery belong to #19. Runtime adoption of hybrid
+catalog, approval and admission evidence belongs to #21, reusing the existing caller
+binding, authorization, lifetime and durable replay checks in Charon, Connect and
+Symphony. Those integrations must establish live trust before accepting protected
+work. Shipping the library does not enable hybrid production authentication or make
+a Zitadel role sufficient authority for a protected operation.

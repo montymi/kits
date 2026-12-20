@@ -1,0 +1,9 @@
+include LICENSE README.md
+recursive-include ci *.py *.in *.txt *.json *.sh
+recursive-include tests *.py *.json *.hex *.md *.txt
+recursive-include examples *.py *.json
+include rust/Cargo.toml rust/Cargo.lock rust/rust-toolchain.toml
+recursive-include rust/src *.rs
+recursive-include rust/tests *.rs
+recursive-include rust/examples *.rs
+global-exclude __pycache__ *.py[cod]
