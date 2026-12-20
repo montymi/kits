@@ -1,0 +1,63 @@
+name: CryptoKit reviewed lock candidates
+on:
+  pull_request:
+    paths:
+      - .github/workflows/cryptokit-lock-candidates.yml
+      - cryptokit/pyproject.toml
+      - authkit/pyproject.toml
+      - cryptokit/ci/requirements-*.in
+      - cryptokit/ci/generate-python-locks.py
+      - cryptokit/rust/Cargo.toml
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.11.18"
+            minor: "3.11"
+            variant: py311
+          - python: "3.13.18"
+            minor: "3.13"
+            variant: py313
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Generate candidates from committed inputs
+        env:
+          VARIANT: ${{ matrix.variant }}
+          MINOR: ${{ matrix.minor }}
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple uv==0.13.15
+          mkdir -p "$RUNNER_TEMP/locks"
+          cp "cryptokit/ci/requirements-$VARIANT.txt" "$RUNNER_TEMP/locks/"
+          python cryptokit/ci/generate-python-locks.py --python-version "$MINOR" \
+            --output-dir "$RUNNER_TEMP/locks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cryptokit-lock-candidate-${{ matrix.variant }}
+          path: ${{ runner.temp }}/locks/
+          if-no-files-found: error
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the declared dependencies with the pinned toolchain
+        working-directory: cryptokit/rust
+        run: cargo generate-lockfile
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cryptokit-lock-candidate-rust
+          path: cryptokit/rust/Cargo.lock
+          if-no-files-found: error
