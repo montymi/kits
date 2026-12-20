@@ -64,6 +64,15 @@ jobs:
         env:
           KIT: ${{ steps.tag.outputs.kit }}
         run: scripts/kit.sh build "$KIT" dist
+      - name: Existing SQLite sessions through the exact AuthKit candidate
+        if: steps.tag.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh dist "$RUNNER_TEMP/authkit-sqlite-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.tag.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-candidate
+          path: ${{ runner.temp }}/authkit-sqlite-candidate/evidence/
+          if-no-files-found: error
       - name: ObservationKit installed-wheel framework conformance
         if: steps.tag.outputs.kit == 'observationkit'
         run: bash observationkit/ci/conformance.sh dist "$RUNNER_TEMP/observationkit-candidate"
@@ -134,6 +143,15 @@ jobs:
           python scripts/proof_release.py check --dist "$RUNNER_TEMP/proof-conformance-before"
           bash cryptokit/ci/conformance.sh py311 "$RUNNER_TEMP/proof-floor" \
             "$RUNNER_TEMP/proof-conformance-before"
+      - name: The same AuthKit session wheel at the supported Python floor
+        if: needs.build.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh "$RUNNER_TEMP/proof-conformance-before" "$RUNNER_TEMP/authkit-sqlite-floor"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-py311
+          path: ${{ runner.temp }}/authkit-sqlite-floor/evidence/
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: proof-conformance-py311
@@ -223,6 +241,15 @@ jobs:
           done
           bash cryptokit/ci/conformance.sh py313 "$RUNNER_TEMP/published-conformance" \
             "$RUNNER_TEMP/published-proof-pair"
+      - name: Existing SQLite sessions through the published AuthKit wheel
+        if: needs.build.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh "$RUNNER_TEMP/published-proof-kit" "$RUNNER_TEMP/authkit-sqlite-published"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-published
+          path: ${{ runner.temp }}/authkit-sqlite-published/evidence/
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.build.outputs.kit == 'cryptokit' || needs.build.outputs.kit == 'authkit'
         with:

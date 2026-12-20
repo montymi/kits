@@ -110,6 +110,42 @@ MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a g
 `current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
 `<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
 
+### SQLite browser handles (`authkit.sqlite_sessions`)
+
+`Sessions` provides the persisted browser handles used by Observation and Ariadne. Install
+the `fastapi` extra and keep each app's existing private SQLite path shared by all its workers:
+
+```python
+from pathlib import Path
+from authkit.sqlite_sessions import RECHECK_S, TTL_S, Sessions
+
+sessions = Sessions(Path("/private/browser-sessions.sqlite3"))
+token = sessions.start(cfg, identity)
+subject = sessions.subject(cfg, token, "admin")  # None means sign in again
+sessions.logout(token)
+sessions.end(notice)  # a verified AuthKit back-channel logout notice
+```
+
+The app continues to own its routes and cookies. Handles have an eight-hour absolute lifetime
+(`TTL_S`); renewal rechecks the requested role after 60 seconds (`RECHECK_S`). Workers coordinate
+renewal through a 30-second SQLite lease without holding a database lock across the HTTP call.
+A concurrent request receives HTTP 503 while renewal is active; a stale lease ends the session.
+Logout may delete the row during renewal, and a late renewal cannot recreate it.
+
+### Upgrading to 0.5.1
+
+Apps with the copied `browser_sessions.py` module can replace its imports with
+`from authkit.sqlite_sessions import Sessions, TTL_S` and delete the local copy. Tests that patch
+the module's clock or renewal function can use `from authkit import sqlite_sessions as browser_sessions`.
+Keep the database path, registration and state secret unchanged: the table schema, opaque token
+format, credential context and persisted row representation are preserved, so existing sessions
+remain readable without a database migration. The package tests include a persisted row produced
+by the original implementation and identify its immutable source revision.
+
+`authkit.sessions.BrowserSessions` continues to support its existing `SessionStore` integration.
+This release adds the SQLite API without changing that adapter, dependencies or proof profiles.
+The web package shares the release version; its implementation is unchanged.
+
 ### Upgrading to 0.5.0
 
 The optional `authkit.proofs` adapter verifies serialized CryptoKit evidence and

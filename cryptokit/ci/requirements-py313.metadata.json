@@ -1,8 +1,8 @@
 {
-  "generated_from_commit": "cfdbcb288fc906c6ce38d2eafd904fcfacbd4e92",
+  "generated_from_commit": "08b0e57dbfe0c482a51fd241e9e1b3657a0c90e6",
   "github_actions": {
     "run_attempt": "1",
-    "run_id": "50675042334"
+    "run_id": "50691428366"
   },
   "implementation": "CPython",
   "inputs": [
@@ -12,7 +12,7 @@
     },
     {
       "path": "authkit/pyproject.toml",
-      "sha256": "0f3411d90480a89e46897bb925eab6e068cf1af2a76166b2b775b819f208bac3"
+      "sha256": "ea1f0c9bbca6403fd4520399728e679d828390e33dcb680a6faf3addaf914bfd"
     },
     {
       "path": "cryptokit/pyproject.toml",
