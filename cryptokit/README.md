@@ -272,10 +272,11 @@ verification job downloads the published assets, verifies their checksums and
 attestation, requires wheel hashes to match the prepublication evidence, and reruns
 conformance with those bytes and the exact companion wheel.
 
-Sesh and CFManager continue their existing vendoring mechanism but use immutable
-Kits source and mandatory CI drift checks. They install the separately published
-CryptoKit wheel and exercise the optional adapter through their actual vendored
-AuthKit copy. LangKit retains its independent source and update process.
+CFManager installs the published, hash-pinned AuthKit and CryptoKit wheels. Sesh
+`main` still carries its pinned AuthKit source copy and installs CryptoKit separately.
+[Sesh PR #98](https://github.com/montymi/sesh/pull/98) replaces the AuthKit, LangKit
+and telemetry copies with released packages; it remains unmerged at the owner's
+request. Package adoption does not activate the opt-in hybrid verification adapters.
 
 ## Integration boundaries
 
