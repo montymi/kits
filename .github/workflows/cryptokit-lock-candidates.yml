@@ -1,0 +1,47 @@
+name: CryptoKit lock candidates
+# Temporary PR-only generator. Candidate locks are reviewed and committed before
+# the final conformance workflow uses them; this job never updates the repository.
+on:
+  pull_request:
+    paths:
+      - cryptokit/ci/requirements*.in
+      - cryptokit/ci/generate-python-locks.py
+      - cryptokit/rust/Cargo.toml
+      - cryptokit/rust/rust-toolchain.toml
+      - .github/workflows/cryptokit-lock-candidates.yml
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the pinned lock generator
+        run: python -m pip install uv==0.13.15
+      - name: Generate Python dependency candidates
+        run: python cryptokit/ci/generate-python-locks.py --python-version "${{ matrix.python }}" --output-dir "$RUNNER_TEMP/cryptokit-lock-candidates"
+      - name: Generate Rust dependency candidate
+        if: matrix.python == '3.13'
+        working-directory: cryptokit/rust
+        run: |
+          cargo generate-lockfile
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/cryptokit-lock-candidates/cargo-metadata.json"
+          cp Cargo.lock "$RUNNER_TEMP/cryptokit-lock-candidates/Cargo.lock"
+          rustc --version --verbose > "$RUNNER_TEMP/cryptokit-lock-candidates/rust-toolchain.txt"
+          cargo --version >> "$RUNNER_TEMP/cryptokit-lock-candidates/rust-toolchain.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cryptokit-lock-candidates-${{ matrix.python }}
+          path: ${{ runner.temp }}/cryptokit-lock-candidates/
+          if-no-files-found: error
+          retention-days: 7
