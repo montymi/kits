@@ -14,10 +14,12 @@ ed = Ed25519PrivateKey.generate()
 pq = MLDSA65PrivateKey.generate()
 keys = TrustedKeys(ed.public_key().public_bytes_raw(), pq.public_key().public_bytes_raw(), 7)
 payload = b'{"operation":"test","nonce":"fixture"}'
-message = transcript(keys, "hades.approval.v1", payload)
+purpose = "hades.approval.v1"
+message = transcript(keys, purpose, payload)
 for name, value in {
     "ed.pub": keys.ed25519, "pq.pub": keys.mldsa65,
     "ed.sig": ed.sign(message), "pq.sig": pq.sign(message),
     "payload": payload, "transcript": message, "key-id": keys.key_id.encode("ascii"),
+    "purpose": purpose.encode("ascii"), "epoch": str(keys.epoch).encode("ascii"),
 }.items():
     (out / name).write_bytes(value)

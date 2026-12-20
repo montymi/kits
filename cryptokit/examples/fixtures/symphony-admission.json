@@ -1,0 +1,33 @@
+{
+  "description": "Public historical conformance fixture. Exact payload bytes from valid_entitled; no live approval or current authorization is asserted.",
+  "source": {
+    "repository": "montymi/symphony",
+    "commit": "e387ffc3a323ebc2c2d5f7cf34e260515dbf9090",
+    "path": "docs/contracts/admission-vectors.json",
+    "case": "valid_entitled",
+    "git_blob": "24280614f250a3901f2471911b12ce197c16a252",
+    "file_sha256": "f0ee52e1d30f345f55ef7fb8c4612d0b6d806d7c73992a538c1c7383ff53e491",
+    "matching_charon_copy": {
+      "repository": "montymi/charon",
+      "commit": "e1f5a6e3d709966c5993e3c860609b65ca439219",
+      "path": "auth-mcp/tests/vectors/admission.json",
+      "git_blob": "24280614f250a3901f2471911b12ce197c16a252"
+    }
+  },
+  "payload_base64url": "eyJhcmlhZG5lIjp7ImFzX29mIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImNvbnRleHQiOiJhcmNoaXRlY3R1cmUgY29udGV4dCIsImRlY2lzaW9uIjoiZW50aXRsZWQiLCJxdWVyaWVzIjpbImNvbm5lY3Rpb25zIiwiZGVjaXNpb25zIiwibmVpZ2hib3JzIiwicXVlcnkiLCJyZXBvcyJdLCJzbmFwc2hvdCI6InNuYXAtMSIsInNvdXJjZV92ZXJpZmllZCI6ZmFsc2V9LCJhdWRpZW5jZSI6InN5bXBob255IiwiYmFzZV9jb21taXQiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiZXhwaXJlc19hdCI6MTgwMDAwMDg0MCwiZmlsZV9zY29wZV9oYXNoIjoiYTZmMDQyMzYyNjY2NTk0YzQ2MzNhMjQzYjUxNTBkYzNjN2VkNGJiYzkzODkwNjJlN2MyNDg2NThlNjk5ZWMwNiIsImluaXRpYXRpbmdfc3ViamVjdCI6Im93bmVyLXN1YmplY3QtMSIsImlzc3VlZF9hdCI6MTc5OTk5OTk0MCwiaXNzdWVyIjoiY2hhcm9uIiwicmVwbyI6Im1vbnR5bWkvc2VzaCIsInNjb3BlIjp7ImZpbGVzIjpbImxpYi9hLmV4IiwibGliL2IuZXgiXSwibmV3RmlsZXMiOlsibGliL25ldy5leCJdfSwic2VydmljZSI6eyJncmFudHMiOlsic2VzaC5jbGFpbUAxIiwic2VzaC5zdWJtaXRAMSIsInNlc2gudGlja2V0c0AxIl0sImlkIjoic3ltcGhvbnkiLCJzdHl4X3N1YmplY3QiOiI0MDQxNTMxNDkxNTEwNDM1MTMifSwic2VydmljZV9hdXRob3JpemVkIjp0cnVlLCJzdGF0ZW1lbnRfaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiIsInRpY2tldCI6eyJpZCI6MzAsInJlYWR5X3JldmlzaW9uIjo3LCJ0ZXh0X2hhc2giOiJzaGEyNTY6YzI1ZTk4MTQwNTJjYWZlM2I5ZjUwMjc2ZjQ5YjNkNzNmMWRkOGU0ZWFhNTFjMjRhNGU1MDJmNjEwN2UwYTJjMCJ9LCJ0eXBlIjoic3ltcGhvbnkuYWRtaXNzaW9uLzEiLCJ1c2VyX2F1dGhvcml6ZWQiOnRydWV9",
+  "payload_sha256": "b1a62d1db8cf438ac7a161f58be4c8a9580b3bad6a446dd26c565f7a35ae3b6f",
+  "binding": {
+    "issuer": "charon",
+    "audience": "symphony",
+    "initiating_subject": "owner-subject-1",
+    "service_id": "symphony",
+    "service_subject": "404153149151043513",
+    "statement_id": "0123456789abcdef0123456789abcdef",
+    "ticket_id": 30,
+    "ready_revision": 7,
+    "text_hash": "sha256:c25e9814052cafe3b9f50276f49b3d73f1dd8e4eaa51c24a4e502f6107e0a2c0",
+    "repo": "montymi/sesh",
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "file_scope_hash": "a6f042362666594c4633a243b5150dc3c7ed4bbc9389062e7c248658e699ec06"
+  }
+}

@@ -12,11 +12,13 @@ fn python_generated_signatures_verify_and_fail_closed() {
     let pq_sig = read("pq.sig");
     let payload = read("payload");
     let id = String::from_utf8(read("key-id")).unwrap();
-    let keys = TrustedKeys { ed25519: &ed, mldsa65: &pq, epoch: 7 };
+    let purpose = String::from_utf8(read("purpose")).unwrap();
+    let epoch = String::from_utf8(read("epoch")).unwrap().parse::<u64>().unwrap();
+    let keys = TrustedKeys { ed25519: &ed, mldsa65: &pq, epoch };
     let proof = HybridProof {
-        profile: PROFILE, key_id: &id, epoch: 7, ed25519: &ed_sig, mldsa65: &pq_sig,
+        profile: PROFILE, key_id: &id, epoch, ed25519: &ed_sig, mldsa65: &pq_sig,
     };
-    let purpose = "hades.approval.v1";
+    let purpose = purpose.as_str();
     assert_eq!(key_id(&keys).unwrap(), id);
     assert_eq!(transcript(&keys, purpose, &payload).unwrap(), read("transcript"));
     assert!(verify_hybrid(&keys, purpose, &payload, &proof).is_ok());
