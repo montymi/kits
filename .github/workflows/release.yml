@@ -64,6 +64,15 @@ jobs:
         env:
           KIT: ${{ steps.tag.outputs.kit }}
         run: scripts/kit.sh build "$KIT" dist
+      - name: ObservationKit installed-wheel framework conformance
+        if: steps.tag.outputs.kit == 'observationkit'
+        run: bash observationkit/ci/conformance.sh dist "$RUNNER_TEMP/observationkit-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.tag.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-candidate
+          path: ${{ runner.temp }}/observationkit-candidate/
+          if-no-files-found: error
       - name: Locked conformance of the exact candidate wheels
         if: steps.tag.outputs.kit == 'cryptokit' || steps.tag.outputs.kit == 'authkit'
         env:
@@ -217,6 +226,40 @@ jobs:
           path: ${{ runner.temp }}/published-conformance/evidence/
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.build.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-candidate
+          path: ${{ runner.temp }}/observationkit-before/
+      - name: Verify and exercise the published ObservationKit wheel
+        if: needs.build.outputs.kit == 'observationkit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          published="$RUNNER_TEMP/observationkit-published"
+          gh release download "observationkit-v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$published"
+          (cd "$published" && sha256sum -c SHA256SUMS)
+          python - "$published" "$RUNNER_TEMP/observationkit-before/install.json" <<'PYVERIFY'
+          import hashlib, json, sys
+          from pathlib import Path
+          wheels = list(Path(sys.argv[1]).glob("montymi_observationkit-*.whl"))
+          if len(wheels) != 1:
+              raise RuntimeError("Expected exactly one published ObservationKit wheel")
+          before = json.loads(Path(sys.argv[2]).read_text())
+          if hashlib.sha256(wheels[0].read_bytes()).hexdigest() != before["wheel_sha256"]:
+              raise RuntimeError("Published wheel differs from the tested candidate")
+          PYVERIFY
+          for artifact in "$published/"*.whl "$published/"*.tar.gz; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
+          done
+          bash observationkit/ci/conformance.sh "$published" "$RUNNER_TEMP/observationkit-verified"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-published
+          path: ${{ runner.temp }}/observationkit-verified/
+          if-no-files-found: error
       - name: The published files, in the reference app
         env:
           GH_TOKEN: ${{ github.token }}
