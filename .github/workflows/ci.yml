@@ -157,6 +157,24 @@ jobs:
           cargo test --locked
           export CRYPTOKIT_VECTOR_DIR="$RUNNER_TEMP/admission-vector"
           cargo test --locked
+      - name: Sign public fixtures with the locked Rust backend
+        if: matrix.variant == 'py313'
+        working-directory: cryptokit/rust
+        run: |
+          cargo run --locked --example emit_vector -- "$RUNNER_TEMP/cryptokit-rust-vector"
+          cargo run --locked --example emit_vector -- "$RUNNER_TEMP/admission-rust-vector" \
+            "$RUNNER_TEMP/admission-vector/payload" symphony.admission.v1
+      - name: Verify Rust signatures through the packaged Python APIs
+        if: matrix.variant == 'py313'
+        run: |
+          python cryptokit/tests/check_rust_vector.py "$RUNNER_TEMP/cryptokit-rust-vector" \
+            --expected-purpose hades.approval.v1 --expected-epoch 7 \
+            --expected-payload "$RUNNER_TEMP/cryptokit-vector/payload" \
+            --report "$RUNNER_TEMP/cryptokit-evidence/rust-vector.json"
+          python cryptokit/tests/check_rust_vector.py "$RUNNER_TEMP/admission-rust-vector" \
+            --expected-purpose symphony.admission.v1 --expected-epoch 7 \
+            --expected-payload "$RUNNER_TEMP/admission-vector/payload" \
+            --report "$RUNNER_TEMP/cryptokit-evidence/rust-admission-vector.json"
       - name: Record the installed conformance inputs
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -176,8 +194,11 @@ jobs:
           cp "$RUNNER_TEMP/cryptokit-dist/"*.whl "$RUNNER_TEMP/cryptokit-evidence/"
           cp "cryptokit/ci/requirements-$VARIANT.txt" \
             "cryptokit/ci/requirements-$VARIANT.metadata.json" "$RUNNER_TEMP/cryptokit-evidence/"
+          cp -R cryptokit/tests/fixtures/standards "$RUNNER_TEMP/cryptokit-evidence/standard-vectors"
           if [ "$VARIANT" = py313 ]; then
             cp cryptokit/rust/Cargo.lock cryptokit/rust/rust-toolchain.toml "$RUNNER_TEMP/cryptokit-evidence/"
+            cp -R "$RUNNER_TEMP/cryptokit-rust-vector" "$RUNNER_TEMP/admission-rust-vector" \
+              "$RUNNER_TEMP/cryptokit-evidence/"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

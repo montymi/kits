@@ -38,8 +38,11 @@ No protected operation should depend on an IdP-issued role alone (#19).
 The CI job builds CryptoKit and AuthKit wheels, installs those candidate distributions,
 and confirms that the imported modules do not come from editable source directories.
 It exercises the verification and error contracts in the two locked environments
-below. The newer environment also passes both public fixtures to the Rust verifier.
-No production private material is involved.
+below. Both environments verify the committed public reference vectors. The newer
+environment also checks the prototype operation and existing admission payload in
+both directions: Python signatures verified by Rust, and Rust signatures verified
+by the installed Python CryptoKit and AuthKit APIs. No production private material
+is involved.
 
 | Environment | CPython | cryptography | Dependency lock |
 | --- | --- | --- | --- |
@@ -89,6 +92,37 @@ platform. The standalone CI job validates the packaged CryptoKit consumer; the
 general template and external JavaScript consumer gates retain their own existing
 integrations and are outside these lockfiles' scope.
 
+### Fixed reference vectors and reverse interoperability
+
+`tests/fixtures/standards` contains public reference cases from RFC 8032 and the
+official NIST ACVP corpus. Its manifest records exact source revisions, case
+identifiers and input hashes. Python and Rust verify the same committed public-key,
+message and signature bytes. The ML-DSA case uses the profile's pure ML-DSA-65 and
+empty-context variant. Normal tests use these local files and do not fetch upstream
+data or regenerate expected signatures.
+
+`rust/examples/emit_vector.rs` uses the locked AWS-LC backend to generate disposable
+test keys and sign either the original test operation or an explicitly supplied
+payload. Signing is confined to that example; the production API remains verify-only.
+It requires a new output directory and exports only nine public fixture files.
+`tests/check_rust_vector.py` compares those files with independently supplied purpose,
+epoch and payload, checks byte-for-byte agreement of the key ID and transcript, then
+verifies both signatures through the installed CryptoKit and AuthKit APIs.
+
+```sh
+# Keep the Python fixture directory from the preceding verification commands.
+export RUST_VECTOR_DIR="$(mktemp -d)/public-vector"
+(cd cryptokit/rust && cargo run --locked --example emit_vector -- "$RUST_VECTOR_DIR")
+python cryptokit/tests/check_rust_vector.py "$RUST_VECTOR_DIR" \
+  --expected-purpose hades.approval.v1 --expected-epoch 7 \
+  --expected-payload "$CRYPTOKIT_VECTOR_DIR/payload"
+```
+
+The published primitive cases provide fixed, external expected results. The
+cross-language operation fixtures exercise the prototype framing and both adapters
+with fresh keys and signatures. These are distinct conformance checks; they do not
+establish production trust in a key or standardize the private composite profile.
+
 ### Conformance evidence
 
 After all checks pass, each job uploads `cryptokit-conformance-<variant>-<attempt>`
@@ -97,6 +131,9 @@ record includes the actual checkout commit, separate PR head/base and CI event
 commits, run identity, exact Python and package versions, loaded crypto backend,
 lock/generation-manifest hashes, and candidate-wheel digests. The Rust leg also
 records the compiler, Cargo, toolchain pin and Cargo dependency/checksum inventory.
+Both artifacts include the fixed reference corpus and its source manifest. The Rust
+leg additionally includes both reverse-direction public fixtures and their JSON
+verification reports, with each file's size and SHA256 digest.
 
 The recorder verifies the lock-generation inputs against the current checkout,
 the exact interpreter and installed distribution set, and each candidate wheel's
@@ -170,8 +207,8 @@ execution as untested or not performed. It does not invoke either service, evalu
 their current policies, or consume an approval. The production Hades/Symphony envelope
 remains its existing Ed25519 format; this example does not enable the prototype hybrid
 profile there. Signing keys exist only in memory and are never exported. The operation
-payload is fixed, but signatures are generated afresh: this does not replace external
-primitive known-answer vectors or Rust-to-Python signing interoperability evidence.
+payload is fixed, but signatures are generated afresh. The separate reference-vector
+tests and Rust-to-Python checks described above provide the other conformance inputs.
 
 AuthKit's experimental `authkit.proofs.verify_protected_proof` adapter is explicitly
 opt-in and denies if the verifier is unavailable; existing login, cookie, JWT and
@@ -180,8 +217,8 @@ signed sign-in code is untouched. CryptoKit is not added to release automation y
 ## Remaining before acceptance
 
 - Close the deployed inventory/threat model gate (#17), review the provisional profile
-  and dependency provenance, and add fixed external known-answer and bidirectional
-  cross-language vectors. CI conformance dependencies are locked; release dependency
+  and dependency provenance. CI conformance dependencies are locked, and fixed
+  external reference vectors and bidirectional checks are included; release dependency
   and provenance review remain required.
 - Design strict wire decoding, trusted key registration/rotation/recovery and replay
   controls (#19); verify forged IdP claims cannot grant protected authority.
