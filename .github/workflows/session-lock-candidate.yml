@@ -1,0 +1,46 @@
+name: session lock candidate
+on:
+  push:
+    branches: ["codex/18-shared-sqlite-sessions"]
+    paths:
+      - authkit/pyproject.toml
+      - .github/workflows/session-lock-candidate.yml
+permissions:
+  contents: read
+jobs:
+  locks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.11.18"
+            variant: py311
+            minor: "3.11"
+          - python: "3.13.18"
+            variant: py313
+            minor: "3.13"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: uv==0.13.15
+      - name: Regenerate input provenance while preserving reviewed dependency pins
+        env:
+          VARIANT: ${{ matrix.variant }}
+          MINOR: ${{ matrix.minor }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/session-locks"
+          cp "cryptokit/ci/requirements-$VARIANT.txt" "$RUNNER_TEMP/session-locks/"
+          python cryptokit/ci/generate-python-locks.py --python-version "$MINOR" --output-dir "$RUNNER_TEMP/session-locks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: session-locks-${{ matrix.variant }}
+          path: ${{ runner.temp }}/session-locks/
+          if-no-files-found: error
