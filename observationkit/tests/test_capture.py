@@ -137,3 +137,40 @@ def test_request_events_keep_fixed_operations_and_no_payload(monkeypatch, config
         "$geoip_disable",
     }
     assert "private" not in str(item)
+
+
+def test_single_action_records_a_bounded_duration(action_queue):
+    one = {"items": [{"ok": True, "capability": "sesh.watch", "effect": "read"}]}
+    capture.capture_actions("sesh", "private-account", 200, one, duration_ms=42)
+    assert action_queue.get_nowait()["properties"]["duration_ms"] == 42
+    capture.capture_actions(
+        "sesh",
+        "private-account",
+        200,
+        {"ok": True, "capability": "sesh.watch", "effect": "read"},
+        duration_ms=0,
+    )
+    assert action_queue.get_nowait()["properties"]["duration_ms"] == 0
+    capture.capture_actions("sesh", "private-account", 200, one)
+    assert "duration_ms" not in action_queue.get_nowait()["properties"]
+
+
+@pytest.mark.parametrize("bad", [-1, 3_600_001, 1.5, True, "12", float("nan"), None])
+def test_implausible_durations_are_dropped_not_raised(action_queue, bad):
+    capture.record_action("sesh", "private-account", "watch", "read", duration_ms=bad)
+    item = action_queue.get_nowait()
+    assert "duration_ms" not in item["properties"]
+    assert item["properties"]["action"] == "watch"
+
+
+def test_a_batch_never_gives_each_action_the_batch_total(action_queue):
+    batch = {
+        "items": [
+            {"ok": True, "capability": "sesh.watch", "effect": "read"},
+            {"ok": True, "capability": "sesh.tasks", "effect": "read"},
+        ]
+    }
+    capture.capture_actions("sesh", "private-account", 200, batch, duration_ms=900)
+    first, second = action_queue.get_nowait(), action_queue.get_nowait()
+    assert {first["properties"]["action"], second["properties"]["action"]} == {"watch", "tasks"}
+    assert "duration_ms" not in first["properties"] and "duration_ms" not in second["properties"]
