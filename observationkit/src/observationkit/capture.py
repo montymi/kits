@@ -48,7 +48,9 @@ def _deliver_actions():
             _ACTION_QUEUE.task_done()
 
 
-def record_action(app_id, subject, action, effect, *, actor_kind="unknown", channel="unknown"):
+def record_action(
+    app_id, subject, action, effect, *, actor_kind="unknown", channel="unknown", duration_ms=None
+):
     global _ACTION_WORKER
     if (
         os.getenv("POSTHOG_ENABLED") != "true"
@@ -71,22 +73,27 @@ def record_action(app_id, subject, action, effect, *, actor_kind="unknown", chan
         return
     sha = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("APP_RELEASE", "")).lower()
     release = sha if re.fullmatch("[0-9a-f]{7,40}", sha) else "unknown"
+    properties = {
+        "app_id": app_id,
+        "environment": "production",
+        "release": release,
+        "action": action,
+        "effect": effect,
+        "actor_kind": actor_kind,
+        "channel": channel,
+        "$process_person_profile": False,
+        "$geoip_disable": True,
+    }
+    # Optional elapsed time for one action. Anything that is not a plausible whole number of
+    # milliseconds is dropped, never an error: telemetry must not affect the request.
+    if type(duration_ms) is int and 0 <= duration_ms <= 3_600_000:
+        properties["duration_ms"] = duration_ms
     item = {
         "api_key": token,
         "event": "app_action_completed",
         "distinct_id": identity,
         "timestamp": datetime.now(UTC).isoformat(),
-        "properties": {
-            "app_id": app_id,
-            "environment": "production",
-            "release": release,
-            "action": action,
-            "effect": effect,
-            "actor_kind": actor_kind,
-            "channel": channel,
-            "$process_person_profile": False,
-            "$geoip_disable": True,
-        },
+        "properties": properties,
     }
     try:
         with _ACTION_LOCK:
@@ -99,7 +106,15 @@ def record_action(app_id, subject, action, effect, *, actor_kind="unknown", chan
 
 
 def capture_actions(
-    app_id, subject, status, answer, *, dry=False, actor_kind="unknown", channel="unknown"
+    app_id,
+    subject,
+    status,
+    answer,
+    *,
+    dry=False,
+    actor_kind="unknown",
+    channel="unknown",
+    duration_ms=None,
 ):
     if (
         dry
@@ -113,20 +128,28 @@ def capture_actions(
     if not isinstance(rows, list):
         rows = [answer]
     prefix = app_id + "."
-    for row in rows:
-        if not isinstance(row, dict) or row.get("ok") is not True or row.get("dry") is True:
-            continue
-        capability = row.get("capability")
-        effect = row.get("effect")
-        if isinstance(capability, str) and capability.startswith(prefix):
-            record_action(
-                app_id,
-                subject,
-                capability[len(prefix) :],
-                effect,
-                actor_kind=actor_kind,
-                channel=channel,
-            )
+    done = [
+        row
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("ok") is True
+        and row.get("dry") is not True
+        and isinstance(row.get("capability"), str)
+        and row["capability"].startswith(prefix)
+    ]
+    # One elapsed time covers the whole call, so it describes a single action only. A batch
+    # records counts without a duration rather than giving each action the batch total.
+    duration = duration_ms if len(done) == 1 else None
+    for row in done:
+        record_action(
+            app_id,
+            subject,
+            row["capability"][len(prefix) :],
+            row.get("effect"),
+            actor_kind=actor_kind,
+            channel=channel,
+            duration_ms=duration,
+        )
 
 
 def recorder(app_id, routes):
