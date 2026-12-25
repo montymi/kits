@@ -176,6 +176,18 @@ An explicit token organization must match the configured organization.
 
 ### Say which kits run (`authkit.kits`)
 
+`authkit.evidence.runtime_report` extends `kits.document(runtime=report)` with selected
+effective login/role/logout settings, immutable secret **version references**, the exact
+revision and installed/vendored package digest. It accepts `AppConfig` plus explicit public
+access settings, never an environment dump or secret values. Existing `document()` and its
+public route retain format 1. Runtime reports are application claims, not admission authority.
+
+The shared digest rules in `authkit.digests` cover every package file, including bytecode,
+with bounded tree sizes and no symlinks. Observe the same immutable image before executing
+candidate code. Charon's independent operator verifier compares provider observations,
+reviewed settings and CI evidence; only that operator writes receipts read-only to Hades.
+See the [shared promotion contract](../scripts/promotion.md).
+
 Hades reads `/.well-known/montymi/kits.json` from every app and checks it against the network's
 floor (see the `kits` contract in Charon). `app.include_router(authkit.kits.router)` serves it,
 public, from what is installed: `{"montymi": 1, "kits": {"authkit": "0.3.1", ...}}`. List the path
