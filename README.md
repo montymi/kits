@@ -47,3 +47,7 @@ build uses that helper's locked environment. The protected release publishes tho
 tested bytes; the verification job checks published checksums and attestations and
 reruns conformance. See [CryptoKit](cryptokit/README.md) for its experimental profile,
 consumer requirements and production integration boundaries.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose a change and what it needs before review.
