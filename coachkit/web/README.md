@@ -44,6 +44,21 @@ The server answers at `/api/coach/...` with the shapes in `api.ts`. backend coac
 them; the app's own router serves them, as `chess_ai/api/coach.py` does for chess. Sentences the
 server writes (`say`, `words`) are already in the domain's words (backend `Nouns`).
 
+## Languages
+
+The coach's sentences go through designkit's `t` and `tn` (designkit 0.3 or later), so an app
+translates them in its own catalog, beside its own words. Make `words` getters that call `t`:
+they are read each time the coach speaks, and follow a change of language.
+
+```ts
+words: {
+  get performance() { return t('conversation'); },
+  // …
+}
+```
+
+Sentences the server writes stay the app's to translate.
+
 ## Still in chess
 
 Chess's screens around these (`TodayScreen`, `TrackScreen`, `NowCard`, `PracticeLead`) and

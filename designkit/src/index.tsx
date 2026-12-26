@@ -14,6 +14,27 @@ import {
   type ReactNode,
 } from 'react';
 
+import { t } from './language';
+
+export {
+  LanguagePicker,
+  LanguageRoot,
+  connectLanguages,
+  language,
+  locale,
+  msg,
+  rich,
+  setLanguage,
+  t,
+  tn,
+  useLanguage,
+  type Catalog,
+  type Language,
+  type LanguageSetup,
+  type PluralForms,
+  type Vars,
+} from './language';
+
 // --- Text ------------------------------------------------------------------------------------
 
 /** A note under a heading or beside a number: small, muted, readable. */
@@ -358,7 +379,7 @@ export function Sheet({
             {title}
           </h2>
           <button ref={closeRef} type="button" className="btn btn-quiet btn-sm" onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         </div>
         <div className="flex flex-col gap-3 text-sm text-ink-soft">{children}</div>
@@ -395,7 +416,7 @@ export function TabBar<T extends string>({
 }) {
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t('Sections')}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:left-0 md:right-auto md:w-20 md:border-r md:border-t-0 md:pb-0 md:pt-4"
     >
       <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around md:h-auto md:flex-col md:justify-start md:gap-2">
@@ -448,7 +469,7 @@ export function ContinueBar({
 }) {
   return (
     <aside
-      aria-label="Continue"
+      aria-label={t('Continue')}
       className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-md border border-line bg-raised px-4 py-2 shadow-float md:bottom-4 md:left-24"
     >
       <p className="min-w-0 flex-1 truncate text-sm text-ink">
@@ -456,10 +477,10 @@ export function ContinueBar({
         {detail && <span className="text-muted"> · {detail}</span>}
       </p>
       <Button variant="primary" size="sm" onClick={onResume}>
-        Resume
+        {t('Resume')}
       </Button>
-      <Button variant="quiet" size="sm" onClick={onDismiss} aria-label={`Not now: ${label}`}>
-        Not now
+      <Button variant="quiet" size="sm" onClick={onDismiss} aria-label={t('Not now: {label}', { label })}>
+        {t('Not now')}
       </Button>
     </aside>
   );
@@ -525,7 +546,7 @@ export function Shelf({
               <button
                 type="button"
                 className={arrow}
-                aria-label={`Earlier in ${title}`}
+                aria-label={t('Earlier in {title}', { title })}
                 disabled={ends.start}
                 onClick={() => step(-1)}
               >
@@ -534,7 +555,7 @@ export function Shelf({
               <button
                 type="button"
                 className={arrow}
-                aria-label={`More in ${title}`}
+                aria-label={t('More in {title}', { title })}
                 disabled={ends.end}
                 onClick={() => step(1)}
               >

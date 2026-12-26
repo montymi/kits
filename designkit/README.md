@@ -39,6 +39,35 @@ The app's page loads the fonts (Newsreader, IBM Plex
 Sans and Mono). Use the names, never palette shades: `tests/kit.test.ts` keeps the kit that way,
 and an app can run the same patterns over its own screens.
 
+## Languages
+
+An app says its words in more than one language through the kit (`src/language.tsx`). The English
+sentence is written where it is used and is also the key, so a missing translation reads as English
+and an app that connects no languages is unchanged.
+
+```tsx
+import { connectLanguages, LanguagePicker, LanguageRoot, t, tn } from "@montymi/designkit";
+
+await connectLanguages({
+  languages: [{ code: "en", name: "English" }, { code: "es", name: "Español" }],
+  catalogs: { es: () => import("./locales/es").then((found) => found.es) },
+  storageKey: "my-app-language",
+  cookie: "my_app_language", // optional: tells the server which language the page is in
+});
+root.render(<LanguageRoot>{() => <App />}</LanguageRoot>);
+
+t("Take back {move}", { move: "Nf3" });
+tn(count, "{count} game", "{count} games"); // keyed by the plural, with a form per plural rule
+t("Draw", undefined, "offer"); // keyed "Draw##offer", where one English word needs two
+```
+
+- `LanguagePicker` switches the page in place and keeps the choice on the device.
+- `t` reads the language when it is called. Text kept in a module constant would keep the language
+  the page started in: mark it with `msg("…")` and call `t` where it is shown, or use a getter.
+- `useLanguage()` as an effect's dependency fetches the server's text again after a switch.
+- `rich` puts elements in a sentence, so its word order can change. `locale()` is for `Intl`.
+- The kit brings its own words in Spanish (`src/locales/es.ts`); an app's catalog wins over them.
+
 ## Reusable configurator
 
 The controlled editor is extracted from [next-template](https://github.com/montymi/next-template).
