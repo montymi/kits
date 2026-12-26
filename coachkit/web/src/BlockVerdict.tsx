@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from "react";
 
-import { Eyebrow, Note } from "@montymi/designkit";
+import { Eyebrow, Note, t } from "@montymi/designkit";
 import { fetchGameVerdict, type GameVerdict } from "./api";
 import { counted, words } from "./host";
 
@@ -60,8 +60,14 @@ export function BlockVerdict({ since, fallback }: BlockVerdictProps) {
   if (verdict.status === "reviewing") {
     return (
       <p className="mt-3 text-sm text-muted" role="status">
-        Reviewing this {words().performance} for your focus
-        {verdict.skill_label ? `: ${verdict.skill_label}` : ""}…
+        {verdict.skill_label
+          ? t("Reviewing this {performance} for your focus: {skill}…", {
+              performance: words().performance,
+              skill: verdict.skill_label,
+            })
+          : t("Reviewing this {performance} for your focus…", {
+              performance: words().performance,
+            })}
       </p>
     );
   }
@@ -73,7 +79,9 @@ export function BlockVerdict({ since, fallback }: BlockVerdictProps) {
       className="mt-3 flex flex-col items-center gap-1 text-center"
       role="status"
     >
-      <Eyebrow>Your focus · {verdict.skill_label}</Eyebrow>
+      <Eyebrow>
+        {t("Your focus · {skill}", { skill: verdict.skill_label })}
+      </Eyebrow>
       {verdict.say.map((line) => (
         <p key={line} className="text-sm text-ink">
           {line}
@@ -81,13 +89,22 @@ export function BlockVerdict({ since, fallback }: BlockVerdictProps) {
       ))}
       <Note>
         {block.needed > 0
-          ? `${block.games} of ${counted(block.games + block.needed, w.performance, w.performances)} before it is judged.`
-          : `${counted(block.games, w.performance, w.performances)} in this block.`}
+          ? t("{done} of {all} before it is judged.", {
+              done: block.games,
+              all: counted(
+                block.games + block.needed,
+                w.performance,
+                w.performances,
+              ),
+            })
+          : t("{games} in this block.", {
+              games: counted(block.games, w.performance, w.performances),
+            })}
         {block.target_words
-          ? ` The goal: ${verdict.chance ? "miss " : ""}${block.target_words}.`
+          ? ` ${t(verdict.chance ? "The goal: miss {rate}." : "The goal: {rate}.", { rate: block.target_words })}`
           : ""}
         {block.mastered > 0
-          ? ` ${counted(block.mastered, w.item, w.items)} mastered.`
+          ? ` ${t("{items} mastered.", { items: counted(block.mastered, w.item, w.items) })}`
           : ""}
       </Note>
     </div>
