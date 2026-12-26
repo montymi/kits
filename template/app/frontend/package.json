@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@montymi/coachkit": "https://github.com/montymi/kits/releases/download/coachkit-v0.1.0/montymi-coachkit-0.1.0.tgz",
-    "@montymi/designkit": "https://github.com/montymi/kits/releases/download/designkit-v0.1.0/montymi-designkit-0.1.0.tgz",
+    "@montymi/designkit": "https://github.com/montymi/kits/releases/download/designkit-v0.3.0/montymi-designkit-0.3.0.tgz",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
