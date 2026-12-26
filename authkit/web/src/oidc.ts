@@ -365,7 +365,7 @@ export async function logoutNotice(
 	}
 }
 
-/** The gateway's access token for this app alone (charon docs/contracts/gateway-tokens.md). */
+/** The gateway's access token for this app alone (hades docs/contracts/gateway-tokens.md). */
 export async function verifyAccessToken(
 	a: Auth,
 	jwt: string,

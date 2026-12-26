@@ -1,6 +1,6 @@
 """authkit.network: an app reads its sign-in settings from Charon and uses them only if they check
 out against the network key it pins. Charon is a MockTransport serving documents signed here with
-throwaway keys, in the shapes Charon signs (charon auth-mcp/src/catalog.rs, ledger.rs)."""
+throwaway keys, in the shapes Charon signs (hades auth-mcp/src/catalog.rs, ledger.rs)."""
 
 import base64
 import json

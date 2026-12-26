@@ -1,4 +1,4 @@
-"""Verbs open to services (charon docs/contracts/sesh-tracker.md): served only when true."""
+"""Verbs open to services (hades docs/contracts/sesh-tracker.md): served only when true."""
 
 import pytest
 
