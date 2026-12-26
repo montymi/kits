@@ -125,7 +125,7 @@ logger = logging.getLogger("langkit")
 # a request that holds the key (or died holding it).
 OUTCOMES = ("new", "replay", "conflict", "in_progress")
 # What a person reads (an agent relays it): plain words, no "idempotency key". MAY_HAVE_RUN is
-# also the gateway's sentence for the same moment (montymi/mcp idempotency.py), word for word.
+# also the gateway's sentence for the same moment (montymi/charon idempotency.py), word for word.
 MAY_HAVE_RUN = "This may already have run, or may still be running, so nothing ran again."
 KEY_REUSED = (
     "This was sent as a repeat of a different request, so nothing ran. "
