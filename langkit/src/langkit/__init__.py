@@ -56,7 +56,7 @@ class Verb:
     kind: str
     effect: str
     about: str
-    # Open to services (charon docs/contracts/sesh-tracker.md): only a verb that says so may be
+    # Open to services (hades docs/contracts/sesh-tracker.md): only a verb that says so may be
     # used by a service through the gateway; every other verb is closed to them. Served as
     # "services": true, and left out when false, so a grammar without it is unchanged.
     services: bool = False
@@ -99,7 +99,7 @@ def runs(
     return out
 
 
-# --- Idempotency keys (runs.idempotency, charon docs/contracts/language.md) -------------------
+# --- Idempotency keys (runs.idempotency, hades docs/contracts/language.md) -------------------
 #
 # A key store keeps, per (person, key), the request's fingerprint and, once the change ran, its
 # answer. run_request uses four calls:

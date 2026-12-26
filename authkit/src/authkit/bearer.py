@@ -1,4 +1,4 @@
-"""Access tokens a gateway presents on a person's behalf (charon docs/contracts/gateway-tokens.md).
+"""Access tokens a gateway presents on a person's behalf (hades docs/contracts/gateway-tokens.md).
 
 A browser signs in with the code flow (:mod:`authkit.flow`); an agent's gateway instead sends
 ``Authorization: Bearer <token>``, a token it exchanged at the auth service for **this app

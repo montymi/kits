@@ -1,6 +1,6 @@
 /**
  * An app's id on the montymi network, and how to make one from text: the one rule in this app
- * (charon docs/contracts/registry.md). No Node imports, so the page and scripts use it too.
+ * (hades docs/contracts/registry.md). No Node imports, so the page and scripts use it too.
  */
 export const APP_ID = /^[a-z][a-z0-9-]{1,30}$/
 

@@ -1,6 +1,6 @@
 """A gateway's access token: accepted for this app alone, from a trusted client, briefly.
 
-Invariants from charon docs/contracts/gateway-tokens.md: I1 (a token another app would also
+Invariants from hades docs/contracts/gateway-tokens.md: I1 (a token another app would also
 accept is refused here) and I2 (a token living longer than 15 minutes is refused).
 """
 

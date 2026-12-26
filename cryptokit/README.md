@@ -186,7 +186,7 @@ evidence; they do not initiate package publication or runtime adoption.
 `examples/admission_demo.py` uses the exact 963-byte `symphony.admission/1` payload
 from the public `valid_entitled` test fixture shared by
 [Symphony at e387ffc3](https://github.com/montymi/symphony/blob/e387ffc3a323ebc2c2d5f7cf34e260515dbf9090/docs/contracts/admission-vectors.json)
-and [Charon at e1f5a6e3](https://github.com/montymi/charon/blob/e1f5a6e3d709966c5993e3c860609b65ca439219/auth-mcp/tests/vectors/admission.json).
+and [Charon at e1f5a6e3](https://github.com/montymi/hades/blob/e1f5a6e3d709966c5993e3c860609b65ca439219/auth-mcp/tests/vectors/admission.json).
 Both files have Git blob `24280614f250a3901f2471911b12ce197c16a252`.
 `examples/fixtures/symphony-admission.json` records the source commits, file digest,
 payload digest and operation binding. Its synthetic commit and historical ticket
