@@ -1,1 +1,1 @@
-designkit-v0.4.0
+authkit-v0.6.0
