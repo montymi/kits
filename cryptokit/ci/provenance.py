@@ -25,6 +25,8 @@ import zipfile
 CANDIDATES = {"montymi-authkit", "montymi-cryptokit"}
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+# Matches one line of the project's own lock file.
+# nosemgrep: opengrep-rules.python.lang.security.audit.regex_dos
 PIN = re.compile(
     r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[A-Za-z0-9_,.-]+\])?"
     r"==([A-Za-z0-9.!+_-]+)((?:\s+--hash=sha256:[0-9a-f]{64})+)\Z"
@@ -199,6 +201,8 @@ def candidate_wheels(directory: Path, installed: dict[str, str]) -> list[dict]:
 
 def command(args: list[str], cwd: Path) -> str:
     try:
+        # An argument list with no shell; every caller passes a fixed git command.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
         result = subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
     except (OSError, subprocess.CalledProcessError):
         raise EvidenceError(f"required metadata command failed: {args[0]}") from None

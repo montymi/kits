@@ -81,6 +81,8 @@ function preferred(): string {
 
 async function change(code: string): Promise<boolean> {
   const mine = ++request;
+  // change() is only called with a language the app offers: this is the app's own loader.
+  // nosemgrep: opengrep-rules.javascript.lang.security.audit.unsafe-dynamic-method
   const source = setup.catalogs[code];
   const loaded = typeof source === 'function' ? await source() : (source ?? {});
   if (mine !== request) return false; // A later choice overtook this one while it loaded.

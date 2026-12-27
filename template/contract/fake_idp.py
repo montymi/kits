@@ -173,6 +173,8 @@ class FakeIdp:
 
     def _sign(self, claims: dict) -> str:
         claims = {k: v for k, v in claims.items() if v is not None}
+        # A fake identity provider for tests; its tokens carry test claims only.
+        # nosemgrep: opengrep-rules.python.jwt.security.audit.jwt-python-exposed-data
         return jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": KID})
 
     def _tokens(self, *, nonce: str | None) -> dict:

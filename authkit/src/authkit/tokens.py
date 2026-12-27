@@ -54,12 +54,16 @@ def _decode(cfg: AppConfig, token: str, keys: KeySource, require: list[str]) -> 
             options={"require": require},
         )
     except Exception as exc:
+        # Logs why the token was rejected, never the token.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning("authkit_token_rejected app=%s error=%s", cfg.app, exc)
         raise SignInFailed("token rejected") from exc
     # With several audiences (the app and its project), the token must still have been
     # issued to this client (OIDC Core 3.1.3.7).
     aud = claims.get("aud")
     if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != cfg.client_id:
+        # Logs a fixed message, no token.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning("authkit_token_wrong_azp app=%s", cfg.app)
         raise SignInFailed("token issued to another client")
     return claims
