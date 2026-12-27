@@ -66,6 +66,7 @@ Type: `section-title` for a section's heading, `section-title-sm` for a heading 
 | `TabBar` | the app's places: a bar along the bottom on a phone, a rail on a wider screen; tabs are links, the current one `aria-current="page"` |
 | `Shelf`, `ShelfCard` | a row of cards to browse sideways, each card one button; the Library is made of these |
 | `ContinueBar` | what the player left part-way, one tap from going back to it |
+| `ProfileSeal` | the account control in every app's header: a tap opens the app's own profile, a hold (or Shift+Enter) returns to Styx home with the dial of apps open; draws the member's seal when given one |
 
 ## Keeping it
 
