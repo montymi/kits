@@ -99,7 +99,9 @@ class SessionSealTests(unittest.TestCase):
         self.clock += sqlite_sessions.RECHECK_S
         with patch.object(sqlite_sessions, "renew", renew):
             self.assertEqual(store.profile(cfg, handle, "player").seal, NEW)
-        self.assertEqual(sqlite_sessions.Sessions(self.path).profile(cfg, handle, "player").seal, NEW)
+        self.assertEqual(
+            sqlite_sessions.Sessions(self.path).profile(cfg, handle, "player").seal, NEW
+        )
 
     def test_logout_during_renewal_cannot_recreate_display_record(self):
         for backchannel in (False, True):
@@ -110,7 +112,7 @@ class SessionSealTests(unittest.TestCase):
                 self.clock += sqlite_sessions.RECHECK_S
                 entered, release = Event(), Event()
 
-                def renew(*_):
+                def renew(*_, entered=entered, release=release):
                     entered.set()
                     if not release.wait(5):
                         raise RuntimeError("test timed out")
