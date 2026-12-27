@@ -58,3 +58,12 @@ def test_it_comes_at_sign_in_and_again_on_renewal(cfg, idp):
 
 def test_a_member_without_one_still_signs_in(cfg, idp):
     assert _sign_in(cfg, idp).seal is None
+
+
+def test_the_package_carries_designkits_element():
+    from pathlib import Path
+
+    from authkit.seal import profile_seal_js
+
+    source = Path(__file__).parents[2] / "designkit" / "element" / "profile-seal.js"
+    assert profile_seal_js() == source.read_text(encoding="utf-8")

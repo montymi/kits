@@ -7,6 +7,7 @@ and designkit's ``ProfileSeal`` draws the same ones: change them in all three pl
 
 from __future__ import annotations
 
+from importlib.resources import files
 from typing import Any
 
 SEAL_CLAIM = "urn:montymi:seal"
@@ -29,3 +30,12 @@ def parse_seal(claim: Any) -> dict[str, str] | None:
 def format_seal(seal: dict[str, str]) -> str:
     """The claim's form of a seal :func:`parse_seal` returned."""
     return f"{seal['form']}-{seal['colour']}-{seal['mark']}"
+
+
+def profile_seal_js() -> str:
+    """designkit's ``<profile-seal>`` element, for an app that serves its page without npm.
+
+    Serve it as ``text/javascript`` and load it as a module. The package carries the file so
+    these apps get it by the version and hash they already pin, not as a copy of their own.
+    """
+    return files("authkit").joinpath("profile-seal.js").read_text(encoding="utf-8")

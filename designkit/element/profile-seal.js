@@ -12,7 +12,8 @@
  * /api/auth/me, read once for the seal), `label`, `styx` (another network's home).
  * Size and colour come from CSS: `font-size` (it is 2.25em wide), `color`, `--profile-seal-accent`.
  *
- * Copied from montymi/kits designkit/element/profile-seal.js. Change it there, not in a copy.
+ * Its home is montymi/kits designkit/element/profile-seal.js; authkit carries the same bytes for
+ * Python apps (a test holds them equal). Change it there and copy it over.
  */
 const FORM = {
   round: 'M60 20a40 40 0 1 0 0 80a40 40 0 1 0 0-80z',

@@ -214,7 +214,8 @@ to explicit local development. Copy these deployment checks along with the sessi
 It comes in the verified ID token at sign-in and at each renewal; there is no scope to ask for.
 `BrowserSessions` keeps it beside the session and `/api/auth/me` returns it as `seal` when there is
 one, with nothing for the app's store to add. Give that to designkit's `<ProfileSeal seal={...} />`,
-which draws a person mark without it. A seal changed on Styx shows here after the next renewal that
+which draws a person mark without it. An app with no npm build serves `authkit.seal.profile_seal_js()`
+as a module and writes `<profile-seal me="/api/auth/me">`. A seal changed on Styx shows here after the next renewal that
 `/me` makes, or the next sign-in.
 
 ## Linking accounts from before Charon
