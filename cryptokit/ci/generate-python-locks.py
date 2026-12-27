@@ -90,8 +90,6 @@ def generate(python_minor: str, output_dir: Path, upgrade: bool) -> None:
         "UV_RESOLUTION", "UV_PRERELEASE", "UV_FORK_STRATEGY", "UV_EXCLUDE_NEWER",
     ):
         environment.pop(name, None)
-    # An argument list with no shell; the arguments are fixed here or the maintainer's own.
-    # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
     subprocess.run(command, cwd=REPO, env=environment, check=True)
 
     for line in lock.read_text(encoding="utf-8").splitlines():
