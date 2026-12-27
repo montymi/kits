@@ -42,6 +42,30 @@ describe('the profile icon', () => {
     expect(onProfile).toHaveBeenCalledTimes(1);
   });
 
+  it('is felt when the hold lands, and not on a tap or when less motion is asked for', () => {
+    vi.useFakeTimers();
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    const hold = (icon: HTMLElement, ms: number) => {
+      fireEvent.pointerDown(icon);
+      act(() => void vi.advanceTimersByTime(ms));
+      fireEvent.pointerUp(icon);
+    };
+    render(<ProfileSeal onProfile={() => {}} onHome={() => {}} />);
+    const icon = screen.getByRole('button', { name: 'Your profile' });
+
+    hold(icon, 100);
+    expect(vibrate).not.toHaveBeenCalled();
+    hold(icon, 450);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    hold(icon, 450);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'vibrate');
+  });
+
   it('does not go home when the press is let go early or slides away', () => {
     vi.useFakeTimers();
     const onHome = vi.fn();

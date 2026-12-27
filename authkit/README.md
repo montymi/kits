@@ -132,6 +132,11 @@ renewal through a 30-second SQLite lease without holding a database lock across 
 A concurrent request receives HTTP 503 while renewal is active; a stale lease ends the session.
 Logout may delete the row during renewal, and a late renewal cannot recreate it.
 
+### Upgrading to 0.6.0
+
+`Identity.seal` and `seal` in `BrowserSessions`' `/api/auth/me` (see "The member's seal"). Nothing to
+change: no store, scope or setting. The web package shares the release version; it is unchanged.
+
 ### Upgrading to 0.5.1
 
 Apps with the copied `browser_sessions.py` module can replace its imports with

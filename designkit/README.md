@@ -49,12 +49,24 @@ import { ProfileSeal } from "@montymi/designkit";
 <ProfileSeal onProfile={() => setProfileOpen(true)} />
 ```
 
-A tap calls `onProfile`: the app opens its own profile. A hold, or Shift+Enter, goes to Styx home
+A tap calls `onProfile`: the app opens its own profile. A hold (felt as a short vibration on phones
+that can), or Shift+Enter, goes to Styx home
 with the dial open (`https://styx.montymi.com/#dial`), where the member's other apps are one tap
 away; pass `home` for another network or `onHome` to do something else. Pass `seal` (a
 `{ form, colour, mark }` from Styx, checked with `cleanSeal`) to draw the member's own seal; without
 one it is a plain person mark. authkit gives an app the seal as `seal` in
 `/api/auth/me`.
+
+An app with no React or no design tokens uses the same control as an element, from one plain file
+with no build: `import "@montymi/designkit/profile-seal.js"`, or a copy of
+[`element/profile-seal.js`](element/profile-seal.js).
+
+```html
+<profile-seal me="/api/auth/me"></profile-seal>
+```
+
+It reads the seal from that address, or from a `seal="round-moss-wave"` attribute. A tap goes to the
+member's profile on Styx unless a `profile` listener calls `preventDefault()`.
 
 ## Languages
 
