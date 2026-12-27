@@ -39,6 +39,23 @@ The app's page loads the fonts (Newsreader, IBM Plex
 Sans and Mono). Use the names, never palette shades: `tests/kit.test.ts` keeps the kit that way,
 and an app can run the same patterns over its own screens.
 
+## The profile icon
+
+Every app shows the same account control, so a member always knows where they are on the network.
+
+```tsx
+import { ProfileSeal } from "@montymi/designkit";
+
+<ProfileSeal onProfile={() => setProfileOpen(true)} />
+```
+
+A tap calls `onProfile`: the app opens its own profile. A hold, or Shift+Enter, goes to Styx home
+with the dial open (`https://styx.montymi.com/#dial`), where the member's other apps are one tap
+away; pass `home` for another network or `onHome` to do something else. Pass `seal` (a
+`{ form, colour, mark }` from Styx, checked with `cleanSeal`) to draw the member's own seal; without
+one it is a plain person mark. An app cannot read the seal from Styx yet, so today every app shows
+the person mark.
+
 ## Languages
 
 An app says its words in more than one language through the kit (`src/language.tsx`). The English

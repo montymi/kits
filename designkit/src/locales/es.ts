@@ -2,6 +2,8 @@
 export const es = {
   Language: 'Idioma',
   Close: 'Cerrar',
+  'Your profile': 'Tu perfil',
+  '{name}. Hold to open your apps.': '{name}. Mantén pulsado para abrir tus apps.',
   Sections: 'Secciones',
   Continue: 'Continuar',
   Resume: 'Reanudar',

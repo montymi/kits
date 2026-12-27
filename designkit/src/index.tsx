@@ -35,6 +35,16 @@ export {
   type Vars,
 } from './language';
 
+export {
+  ProfileSeal,
+  SEAL_COLOURS,
+  SEAL_FORMS,
+  SEAL_MARKS,
+  STYX_DIAL,
+  cleanSeal,
+  type Seal,
+} from './profile-seal';
+
 // --- Text ------------------------------------------------------------------------------------
 
 /** A note under a heading or beside a number: small, muted, readable. */
