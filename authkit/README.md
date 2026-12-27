@@ -132,6 +132,12 @@ renewal through a 30-second SQLite lease without holding a database lock across 
 A concurrent request receives HTTP 503 while renewal is active; a stale lease ends the session.
 Logout may delete the row during renewal, and a late renewal cannot recreate it.
 
+Call `sessions.profile(cfg, token, role)` for the same revalidation plus the display seal,
+or `None` if the handle is no longer valid. A renewal with no valid seal retains the last valid
+one for that handle; a newly signed-in handle starts with only its own verified claim.
+The additive `browser_session_seals` table leaves the original seven-column table intact.
+Existing sessions without a seal acquire it at their next successful provider renewal.
+
 ### Upgrading to 0.6.0
 
 `Identity.seal` and `seal` in `BrowserSessions`' `/api/auth/me` (see "The member's seal"). Nothing to
