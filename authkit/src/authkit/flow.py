@@ -151,7 +151,8 @@ def _token_request(cfg: AppConfig, form: dict[str, str], http: httpx.Client | No
         logger.warning("authkit_token_endpoint_unreachable app=%s error=%s", cfg.app, exc)
         raise SignInFailed("token endpoint unreachable") from exc
     if response.status_code != 200:
-        # Logs the provider's refusal, an OAuth error body with no token or secret in it.
+        # Logs what the provider answered, cut to 300 characters: expected to be an OAuth error,
+        # which holds no token or secret, though nothing here checks that.
         # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning(
             "authkit_token_endpoint_refused app=%s status=%s body=%s",

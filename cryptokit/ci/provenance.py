@@ -201,7 +201,7 @@ def candidate_wheels(directory: Path, installed: dict[str, str]) -> list[dict]:
 
 def command(args: list[str], cwd: Path) -> str:
     try:
-        # An argument list with no shell; every caller passes a fixed git command.
+        # An argument list with no shell; every caller passes a fixed command.
         # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
         result = subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
     except (OSError, subprocess.CalledProcessError):
