@@ -132,6 +132,11 @@ renewal through a 30-second SQLite lease without holding a database lock across 
 A concurrent request receives HTTP 503 while renewal is active; a stale lease ends the session.
 Logout may delete the row during renewal, and a late renewal cannot recreate it.
 
+### Upgrading to 0.6.0
+
+`Identity.seal` and `seal` in `BrowserSessions`' `/api/auth/me` (see "The member's seal"). Nothing to
+change: no store, scope or setting. The web package shares the release version; it is unchanged.
+
 ### Upgrading to 0.5.1
 
 Apps with the copied `browser_sessions.py` module can replace its imports with
@@ -203,6 +208,15 @@ They still require an exact project audience and a role in that project.
 The reference app validates these settings before startup, keeps cookies secure and
 host-only, verifies the origin of browser writes and logout, and limits the test user
 to explicit local development. Copy these deployment checks along with the session routes.
+
+## The member's seal
+`Identity.seal` is the icon the member drew on Styx, as `{"form", "colour", "mark"}`, or `None`.
+It comes in the verified ID token at sign-in and at each renewal; there is no scope to ask for.
+`BrowserSessions` keeps it beside the session and `/api/auth/me` returns it as `seal` when there is
+one, with nothing for the app's store to add. Give that to designkit's `<ProfileSeal seal={...} />`,
+which draws a person mark without it. An app with no npm build serves `authkit.seal.profile_seal_js()`
+as a module and writes `<profile-seal me="/api/auth/me">`. A seal changed on Styx shows here after the next renewal that
+`/me` makes, or the next sign-in.
 
 ## Linking accounts from before Charon
 With `google_sub=True`, `Identity.google_sub` is the player's Google `sub`, read from the

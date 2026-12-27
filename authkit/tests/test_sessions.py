@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from authkit import RENEW_AFTER_S
 from authkit.fastapi import unguarded_routes
+from authkit.seal import SEAL_CLAIM
 from authkit.sessions import BrowserSessions, hash_token
 
 
@@ -180,6 +181,38 @@ class TestRenewal:
         self._age(store)
         idp.status = 400
         assert client.get("/api/auth/me").json()["ended"] == "expired"
+
+
+class TestSeal:
+    SHIELD = {"form": "shield", "colour": "ochre", "mark": "crescent"}
+    ROUND = {"form": "round", "colour": "moss", "mark": "wave"}
+
+    def test_me_has_it_from_sign_in_and_not_after_sign_out(self, client, idp):
+        idp.extra = {SEAL_CLAIM: "shield-ochre-crescent"}
+        done = sign_in(client, idp)
+        cookie = next(c for c in done.headers.get_list("set-cookie") if "chess_seal=" in c)
+        assert "Path=/api/auth" in cookie and "HttpOnly" in cookie and "Secure" in cookie
+        assert client.get("/api/auth/me").json()["seal"] == self.SHIELD
+        client.post("/api/auth/logout")
+        assert "chess_seal" not in client.cookies
+        assert "seal" not in client.get("/api/auth/me").json()
+
+    def test_a_changed_or_dropped_seal_follows_at_the_next_renewal(self, client, idp, store):
+        idp.extra = {SEAL_CLAIM: "shield-ochre-crescent"}
+        sign_in(client, idp)
+        for claims, seal in (({SEAL_CLAIM: "round-moss-wave"}, self.ROUND), ({}, None)):
+            idp.extra = claims
+            for row in store.rows.values():
+                row.renewed_at = time.time() - RENEW_AFTER_S - 1
+            assert client.get("/api/auth/me").json().get("seal") == seal
+            assert client.get("/api/auth/me").json().get("seal") == seal
+
+    def test_an_altered_cookie_or_a_guest_shows_none(self, client, idp):
+        client.cookies.set("chess_seal", "shield-ochre-crescent", path="/api/auth")
+        assert "seal" not in client.get("/api/auth/me").json()
+        sign_in(client, idp)
+        client.cookies.set("chess_seal", "<script>", domain="chess.test", path="/api/auth")
+        assert "seal" not in client.get("/api/auth/me").json()
 
 
 class TestDev:

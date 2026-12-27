@@ -62,6 +62,12 @@ export function cleanSeal(raw: unknown): Seal | null {
     : null;
 }
 
+/** A short tick when a hold lands, on phones that can (not iPhones), unless less motion is asked for. */
+function buzz(): void {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  navigator.vibrate?.(18);
+}
+
 export function ProfileSeal({
   seal,
   onProfile,
@@ -106,6 +112,7 @@ export function ProfileSeal({
     timer.current = setTimeout(() => {
       held.current = true;
       setHolding(false);
+      buzz();
       goHome();
     }, holdMs);
   };
