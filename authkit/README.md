@@ -204,6 +204,14 @@ The reference app validates these settings before startup, keeps cookies secure 
 host-only, verifies the origin of browser writes and logout, and limits the test user
 to explicit local development. Copy these deployment checks along with the session routes.
 
+## The member's seal
+`Identity.seal` is the icon the member drew on Styx, as `{"form", "colour", "mark"}`, or `None`.
+It comes in the verified ID token at sign-in and at each renewal; there is no scope to ask for.
+`BrowserSessions` keeps it beside the session and `/api/auth/me` returns it as `seal` when there is
+one, with nothing for the app's store to add. Give that to designkit's `<ProfileSeal seal={...} />`,
+which draws a person mark without it. A seal changed on Styx shows here after the next renewal that
+`/me` makes, or the next sign-in.
+
 ## Linking accounts from before Charon
 With `google_sub=True`, `Identity.google_sub` is the player's Google `sub`, read from the
 verified ID token. An app keys its accounts by Charon's `subject`; on a subject's first sign-in

@@ -53,8 +53,8 @@ A tap calls `onProfile`: the app opens its own profile. A hold, or Shift+Enter, 
 with the dial open (`https://styx.montymi.com/#dial`), where the member's other apps are one tap
 away; pass `home` for another network or `onHome` to do something else. Pass `seal` (a
 `{ form, colour, mark }` from Styx, checked with `cleanSeal`) to draw the member's own seal; without
-one it is a plain person mark. An app cannot read the seal from Styx yet, so today every app shows
-the person mark.
+one it is a plain person mark. authkit gives an app the seal as `seal` in
+`/api/auth/me`.
 
 ## Languages
 

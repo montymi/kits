@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Protocol
 
 import httpx
-from fastapi import APIRouter, Form, HTTPException, Request, status
+from fastapi import APIRouter, Form, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from authkit.config import AppConfig
@@ -42,6 +42,7 @@ from authkit.flow import (
     start_login,
 )
 from authkit.roles import PLAYER
+from authkit.seal import format_seal, parse_seal
 from authkit.tokens import KeySource
 
 logger = logging.getLogger(__name__)
@@ -132,6 +133,9 @@ class BrowserSessions:
             raise ValueError("role_age_s must be between 1 and RENEW_AFTER_S")
         self.session_cookie = f"{self.app}_session"
         self.login_cookie = f"{self.app}_login"
+        # The member's seal, for /me. A cookie and not a column, so no app's store changes: it
+        # is a picture, read back only through parse_seal and trusted for nothing.
+        self.seal_cookie = f"{self.app}_seal"
 
         # The dependencies are built once, so they can be marked as role checks for
         # authkit.fastapi.unguarded_routes: `current` refuses unless the role is held.
@@ -192,6 +196,7 @@ class BrowserSessions:
         if store.web_session(found.token_hash) is None:
             return None
         store.renew_web_session(found.token_hash, renewed.roles, renewed.refresh_token)
+        request.state.renewed_seal = (renewed.seal,)
         current = store.web_session(found.token_hash)
         return found.subject if current is not None and current.subject == found.subject else None
 
@@ -208,6 +213,20 @@ class BrowserSessions:
     def _secure(self) -> bool:
         return self.secure_cookies() if callable(self.secure_cookies) else self.secure_cookies
 
+    def _set_seal(self, response: Response, seal: dict[str, str] | None) -> None:
+        if seal is None:
+            response.delete_cookie(self.seal_cookie, path=self.prefix)
+            return
+        response.set_cookie(
+            self.seal_cookie,
+            format_seal(seal),
+            max_age=SESSION_TTL_S,
+            httponly=True,
+            secure=self._secure(),
+            samesite="lax",
+            path=self.prefix,
+        )
+
     def _cfg(self) -> AppConfig:
         cfg = self.config()
         if cfg is None:
@@ -220,7 +239,7 @@ class BrowserSessions:
         router = APIRouter(prefix=self.prefix)
 
         @router.get("/me")
-        def me(request: Request) -> dict[str, Any]:
+        def me(request: Request, response: Response) -> dict[str, Any]:
             """Whether this browser is signed in, and whether it could be."""
             dev = self.dev_subject()
             who = dev or self.signed_in(request)
@@ -237,6 +256,14 @@ class BrowserSessions:
                 found["request_access"] = self.request_access_url
             if who is not None and not dev:
                 found["subject"] = who
+                seal = parse_seal(request.cookies.get(self.seal_cookie))
+                # This request renewed the session: the token just read has the seal as it is now.
+                renewed = getattr(request.state, "renewed_seal", None)
+                if renewed is not None and renewed[0] != seal:
+                    seal = renewed[0]
+                    self._set_seal(response, seal)
+                if seal is not None:
+                    found["seal"] = seal
             if self.me_extra:
                 found.update(self.me_extra(who))
             return found
@@ -302,6 +329,7 @@ class BrowserSessions:
                 samesite="lax",
                 path="/",
             )
+            self._set_seal(response, identity.seal)
             return response
 
         @router.post("/logout")
@@ -311,6 +339,7 @@ class BrowserSessions:
                 self.store().end_web_sessions(token_hash=hash_token(token))
             response = RedirectResponse("/", status.HTTP_303_SEE_OTHER)
             response.delete_cookie(self.session_cookie, path="/")
+            response.delete_cookie(self.seal_cookie, path=self.prefix)
             return response
 
         @router.post("/backchannel-logout")
