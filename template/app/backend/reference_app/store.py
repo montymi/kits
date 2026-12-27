@@ -178,6 +178,8 @@ class Store:
         else:
             raise ValueError("Say which sessions to end.")
         with self._connect() as conn:
+            # The clause is one of the three constants above; the value is bound.
+            # nosemgrep: opengrep-rules.python.sqlalchemy.security.sqlalchemy-execute-raw-query
             ended = conn.execute(
                 f"DELETE FROM web_sessions WHERE {where}", (value,)
             ).rowcount

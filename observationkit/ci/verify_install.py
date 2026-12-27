@@ -24,6 +24,8 @@ with zipfile.ZipFile(wheel) as archive:
         if not name.startswith("observationkit/") or not name.endswith(".py"):
             continue
         module_name = name.removesuffix(".py").replace("/", ".").removesuffix(".__init__")
+        # Module names come from the wheel under test, whose digest was checked above.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.non-literal-import
         module = importlib.import_module(module_name)
         installed = Path(module.__file__).resolve()
         expected = Path(dist.locate_file(name)).resolve()

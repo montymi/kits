@@ -401,6 +401,8 @@ def sqlalchemy_run(session: Any) -> Callable[[str, tuple], Any]:
         parts = sql.split("?")
         named = "".join(p + (f":p{i}" if i < len(params) else "") for i, p in enumerate(parts))
         now = current if current is not None else session()
+        # The SQL is the caller's own constant text with ? placeholders; every value is bound.
+        # nosemgrep: opengrep-rules.python.sqlalchemy.security.audit.avoid-sqlalchemy-text
         result = now.execute(text(named), {f"p{i}": v for i, v in enumerate(params)})
         return list(result) if result.returns_rows else []
 
