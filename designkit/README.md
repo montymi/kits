@@ -39,6 +39,19 @@ The app's page loads the fonts (Newsreader, IBM Plex
 Sans and Mono). Use the names, never palette shades: `tests/kit.test.ts` keeps the kit that way,
 and an app can run the same patterns over its own screens.
 
+## Moving to 0.5
+
+0.5 rounds the system off: buttons and chips are pills, cards have a soft edge in place of a border,
+and a `Sheet` rises from the bottom of a phone. No component's props changed. In an app:
+
+- **Every `rounded-*` class is rounder** (`rounded-md` was 4px and is 12px). Look at small things
+  that spell one themselves, such as squares, badges and tooltips.
+- **A light theme sets `--shadow-card`** beside its colours.
+- **A `border border-line` around a box** is better as `shadow-card`, and an input's own classes as
+  `field`.
+
+What each shape is for is in [design-system.md](design-system.md#shape).
+
 ## The profile icon
 
 Every app shows the same account control, so a member always knows where they are on the network.

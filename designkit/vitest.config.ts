@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
-  test: { globals: true, environment: 'jsdom', setupFiles: ['./tests/setup.ts'] },
+  test: { globals: true, environment: 'jsdom', setupFiles: ['./tests/setup.ts'], css: { include: /tokens/ } },
 });

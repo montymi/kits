@@ -20,18 +20,18 @@ export default {
         display: ['Newsreader', '"Iowan Old Style"', 'Georgia', 'serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', '"SF Mono"', 'Menlo', 'monospace'],
       },
-      // Square-shouldered: radius-sm for badges, radius-md for everything else. `full` stays
-      // for avatars and status dots.
+      // The bigger the thing, the rounder: `sm` for badges, `md` for wells and fields, `xl` for
+      // cards, `2xl` for sheets. `full` is for what you press (buttons, chips), avatars and dots.
       borderRadius: {
-        sm: '2px',
-        DEFAULT: '4px',
-        md: '4px',
-        lg: '4px',
-        xl: '4px',
-        '2xl': '4px',
-        '3xl': '4px',
+        sm: '6px',
+        DEFAULT: '8px',
+        md: '12px',
+        lg: '12px',
+        xl: '18px',
+        '2xl': '24px',
+        '3xl': '28px',
       },
-      // Borders, not shadows: the one shadow is for things that float.
+      // Two depths: `card` for a surface resting on the page, `float` for one above it.
       boxShadow: {
         DEFAULT: 'none',
         sm: 'none',
@@ -39,6 +39,7 @@ export default {
         lg: 'var(--shadow-float)',
         xl: 'var(--shadow-float)',
         '2xl': 'var(--shadow-float)',
+        card: 'var(--shadow-card)',
         float: 'var(--shadow-float)',
       },
       // Semantic tokens (tokens.css :root).
