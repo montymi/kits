@@ -21,7 +21,7 @@ template/
 | langkit grammar, check, run; a write bound to a version; an idempotency key | `language.py` | `test_language.py` |
 | `langkit.conformance` (the contract's own checks) | run over the served grammar | `test_language.py` |
 | `unguarded_routes`, `mark` | `language.py`, `test_guards.py` | `test_guards.py` |
-| designkit: tokens, the Tailwind preset, `Button`, `Note`, `Section` | `app/frontend` | `test_frontend.py`, and the frontend's own `App.test.tsx` |
+| designkit: tokens, the Tailwind preset, `Button`, `.field`, `Note`, `Section`, daily goal `Sheet` and focus return | `app/frontend` | `test_frontend.py`, and the frontend's own `App.test.tsx` |
 | designkit's and coachkit's classes reach the built CSS (Tailwind must read each package) | `tailwind.config.js` | `test_frontend.py` |
 | coachkit: a Domain, the day and the daily goal, the plan, a training block and its verdict | `domain.py` (a journal that coaches spelling), `coach.py` (the routes its screens call) | `test_coach.py` |
 | coachkit's screens (`DayCard`, `DailyGoalSetting`) fed by those routes | `app/frontend` | the frontend's `App.test.tsx`, `test_frontend.py` |
