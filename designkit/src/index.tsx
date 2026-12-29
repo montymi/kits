@@ -353,9 +353,24 @@ export function Disclosure({
 
 // --- Sheet -----------------------------------------------------------------------------------
 
+// A second sheet (for example, help over an editor) owns the keyboard until it closes.
+const openSheets: HTMLElement[] = [];
+
+function tabStops(dialog: HTMLElement) {
+  // Re-read on Tab: editing can add fields, hide sections or disable the last button.
+  const controls = dialog.querySelectorAll<HTMLElement>(
+    'a[href], summary, button, input, select, textarea, [tabindex], [contenteditable="true"]',
+  );
+  return Array.from(controls).filter((element) =>
+    element.tabIndex >= 0 && !element.matches(':disabled, input[type=hidden]') &&
+    !element.closest('[hidden], [inert]') && element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility === 'visible',
+  );
+}
+
 /**
  * A panel over the screen for help or a short task: a dialog with a title, closed by its
- * button, Escape, or a click outside. Focus moves into it when it opens.
+ * button, Escape, or a click outside. Tab stays inside until focus returns to the opener.
  */
 export function Sheet({
   title,
@@ -370,19 +385,47 @@ export function Sheet({
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Inline callbacks change as the user types. Do not refocus Close on each render.
+  const latestClose = useRef(onClose);
+  useEffect(() => { latestClose.current = onClose; }, [onClose]);
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previous = document.activeElement;
+    openSheets.push(dialog);
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (event.defaultPrevented || event.isComposing || openSheets[openSheets.length - 1] !== dialog) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        latestClose.current();
+      }
+      if (event.key !== 'Tab') return;
+      const stops = tabStops(dialog);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active) || active === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const index = openSheets.indexOf(dialog);
+      openSheets.splice(index, 1);
+      if (index === openSheets.length && previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-end bg-[rgb(0_0_0/0.45)] sm:items-stretch sm:p-3" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

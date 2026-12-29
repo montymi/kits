@@ -52,6 +52,10 @@ and a `Sheet` rises from the bottom of a phone. No component's props changed. In
 
 What each shape is for is in [design-system.md](design-system.md#shape).
 
+From 0.5.1, `Sheet` moves focus to Close once, keeps Tab and Shift+Tab inside, and returns
+focus to the opener if it is still mounted. Escape closes only the top sheet. An inline
+`onClose` is safe to use in a form that updates as you type.
+
 ## The profile icon
 
 Every app shows the same account control, so a member always knows where they are on the network.
