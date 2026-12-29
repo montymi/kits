@@ -51,9 +51,9 @@ describe('the reference app, on the design kit', () => {
     api({ signed_in: false, can_sign_in: true, ended: null });
     render(<App />);
 
-    const signIn = await screen.findByRole('button', { name: 'Sign in' });
-    expect(signIn).toHaveClass('btn', 'btn-primary'); // designkit's Button, not a bare element
-    expect(signIn.closest('a')).toHaveAttribute('href', '/api/auth/start?return_to=%2F');
+    const signIn = await screen.findByRole('link', { name: 'Sign in' });
+    expect(signIn).toHaveClass('btn', 'btn-primary');
+    expect(signIn).toHaveAttribute('href', '/api/auth/start?return_to=%2F');
   });
 
   it('shows a signed-in person their notes and takes a new one', async () => {
@@ -63,6 +63,7 @@ describe('the reference app, on the design kit', () => {
     render(<App />);
 
     expect(await screen.findByText('first')).toBeInTheDocument();
+    expect(screen.getByLabelText('A new note')).toHaveClass('field', 'min-w-0');
     await userEvent.type(screen.getByLabelText('A new note'), 'second');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -78,6 +79,10 @@ describe('the reference app, on the design kit', () => {
 
     // coachkit's DayCard, in the design kit's tokens, fed by the app's own /api/coach/day
     expect(await screen.findByRole('heading', { name: 'Today’s plan' })).toBeInTheDocument();
+    const opener = screen.getByRole('button', { name: 'Daily goal' });
+    await userEvent.click(opener);
+    expect(screen.getByRole('dialog', { name: 'Daily goal' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(screen.getByText(/A step is a note written/)).toBeInTheDocument();
     const three = screen.getByRole('radio', { name: '3 a day' });
     expect(screen.getByRole('radio', { name: '5 a day' })).toHaveAttribute('aria-checked', 'true');
@@ -87,6 +92,25 @@ describe('the reference app, on the design kit', () => {
       'aria-checked',
       'true',
     );
+    expect(three).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(screen.getByText(/1 of 3 today/)).toBeVisible();
+  });
+
+  it('keeps the previous goal after a failed save and lets the person retry', async () => {
+    api({ signed_in: true, can_sign_in: true, subject: 'ana', ended: null });
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Daily goal' }));
+    const three = screen.getByRole('radio', { name: '3 a day' });
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(three);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your goal could not be saved');
+    expect(screen.getByRole('radio', { name: '5 a day' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(three);
+    expect(three).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says so when the server does not answer', async () => {
