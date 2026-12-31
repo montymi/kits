@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
 import reactSource from '../src/profile-seal.tsx?raw';
-// @ts-expect-error plain JavaScript, copied by apps with no build
 import { readSeal } from '../element/profile-seal.js';
 import elementSource from '../element/profile-seal.js?raw';
 

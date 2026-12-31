@@ -69,7 +69,12 @@ import { ProfileSeal } from "@montymi/designkit";
 A tap calls `onProfile`: the app opens its own profile. A hold (felt as a short vibration on phones
 that can), or Shift+Enter, goes to Styx home
 with the dial open (`https://styx.montymi.com/#dial`), where the member's other apps are one tap
-away; pass `home` for another network or `onHome` to do something else. Pass `seal` (a
+away. When one of the member's TVs is on (Edge says which), the hold first offers it: chosen, the TV
+opens the same page and follows the member from app to app until they hold again and stop it. An app
+whose address does not say what is on its screen gives one that does with `setScreenPlace(url)`
+from `@montymi/designkit/profile-seal.js`. An app with a Content-Security-Policy needs
+`https://edge.montymi.com` in `connect-src`; without it the hold goes straight to the dial.
+Pass `home` for another network or `onHome` to do something else. Pass `seal` (a
 `{ form, colour, mark }` from Styx, checked with `cleanSeal`) to draw the member's own seal; without
 one it is a plain person mark. authkit gives an app the seal as `seal` in
 `/api/auth/me`.

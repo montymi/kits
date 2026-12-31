@@ -2,14 +2,23 @@
  * The profile icon every montymi app shows in its header: one round control, the same everywhere.
  *
  * A tap opens the app's own profile. A hold (or Shift+Enter) leaves for Styx home with the dial
- * open, where every app the member holds is one more tap away. Given the member's seal it draws
+ * open, where every app the member holds is one more tap away; when one of the member's TVs is on,
+ * it first offers that the TV follow them (`../element/profile-seal.js`, shared with the element). Given the member's seal it draws
  * that; without one it is a plain person mark.
  *
  * The seal's forms, colours and marks are the lists Styx keeps (`GET /home/profile`); the homepage
  * draws the same paths in `styx/assets/profile.js`. Change them in both places.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 
+import { findScreens, holdSeal, isFollowed, onFollowed } from '../element/profile-seal.js';
 import { t } from './language';
 
 export const SEAL_FORMS = ['round', 'square', 'diamond', 'shield'] as const;
@@ -97,9 +106,22 @@ export function ProfileSeal({
   const held = useRef(false);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const goHome = (): void => {
+  const button = useRef<HTMLButtonElement>(null);
+  const followed = useSyncExternalStore(onFollowed, isFollowed, () => false);
+  const leave = (): void => {
     if (onHome) onHome();
     else window.location.assign(home);
+  };
+  const goHome = (): void => {
+    if (!button.current) return leave();
+    void holdSeal(button.current, leave, {
+      title: t('Your TVs'),
+      ready: t('Ready'),
+      opening: t('Opening…'),
+      following: t('Following you. Tap to stop.'),
+      failed: t('It did not open. Try again.'),
+      apps: t('All your apps'),
+    });
   };
   const release = (): void => {
     clearTimeout(timer.current);
@@ -115,6 +137,7 @@ export function ProfileSeal({
       buzz();
       goHome();
     }, holdMs);
+    void findScreens(); // so the answer is here when the hold lands
   };
   const key = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (event.key !== 'Enter' || !event.shiftKey) return;
@@ -126,6 +149,7 @@ export function ProfileSeal({
   const colours = seal ? COLOUR[seal.colour] : null;
   return (
     <button
+      ref={button}
       type="button"
       aria-label={name}
       aria-keyshortcuts="Shift+Enter"
@@ -174,6 +198,13 @@ export function ProfileSeal({
           <circle cx="12" cy="8" r="4" />
           <path d="M4.5 21a7.5 7 0 0 1 15 0" />
         </svg>
+      )}
+      {followed && (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-px -right-px h-[28%] w-[28%] rounded-full"
+          style={{ background: '#1e4a36', boxShadow: '0 0 0 2px #f2eee5' }}
+        />
       )}
       {/* The hold, drawn: a ring that closes as the press is kept. */}
       <svg

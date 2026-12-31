@@ -1,1 +1,1 @@
-designkit-v0.5.1
+designkit-v0.6.0
