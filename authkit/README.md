@@ -138,6 +138,13 @@ one for that handle; a newly signed-in handle starts with only its own verified 
 The additive `browser_session_seals` table leaves the original seven-column table intact.
 Existing sessions without a seal acquire it at their next successful provider renewal.
 
+### Upgrading to 0.7.0
+
+The `<profile-seal>` element that `profile_seal_js()` serves offers the member's TVs when its button is
+held and one is on, and a chosen TV follows them (designkit's README says how). An app with a
+Content-Security-Policy adds `https://edge.montymi.com` to `connect-src`; without it a hold goes
+straight to the dial, as before. The web package shares the release version; it is unchanged.
+
 ### Upgrading to 0.6.0
 
 `Identity.seal` and `seal` in `BrowserSessions`' `/api/auth/me` (see "The member's seal"). Nothing to

@@ -1,6 +1,6 @@
 {
   "name": "@montymi/designkit",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "description": "The design system and reusable React configurator: components, tokens, validated design editing, presets, and portable JSON.",
   "license": "MIT",
