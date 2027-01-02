@@ -34,6 +34,25 @@ longer matches it:
 Compare it with `SHA256SUMS` when you first add it. Check the provenance with
 `gh attestation verify <wheel or tarball> --repo montymi/kits`.
 
+### From the private registry
+
+Every release is also published, byte for byte, to a private registry (Google Artifact Registry,
+project `montymi-kits`, region `us-east4`). A build that holds a read credential installs by name
+and version, and keeps the same hash:
+
+```
+--index-url https://pypi.org/simple/
+--extra-index-url https://us-east4-python.pkg.dev/montymi-kits/kits-python/simple/
+montymi-authkit==0.7.0 --hash=sha256:<from SHA256SUMS>
+```
+
+```
+@montymi:registry=https://us-east4-npm.pkg.dev/montymi-kits/kits-npm/
+```
+
+The first block goes in a requirements file and the second in `.npmrc`. With `--hash` on every
+line, pip refuses a file from either index that is not the one pinned.
+
 ## Releasing
 
 Push a tag `<kit>-v<version>` matching the kit's `pyproject.toml` and `package.json` (coachkit has
