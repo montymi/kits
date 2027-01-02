@@ -35,6 +35,14 @@ class NotPermitted(SignInFailed):
         super().__init__(reason, kind=kind)
 
 
+class Unavailable(SignInFailed):
+    """The auth service gave no answer about this person: it was unreachable, or failed.
+
+    Not a refusal. A session may be kept and the request answered 503, but nothing that needs
+    a fresh answer may go ahead. An app that only knows :class:`SignInFailed` still fails closed.
+    """
+
+
 #: What to tell the person for each ``kind``, with ``{app}`` for the app's name. Plain words,
 #: one way out each. Apps may reword them, but should keep one message and one action.
 MESSAGES: dict[str, dict[str, str]] = {

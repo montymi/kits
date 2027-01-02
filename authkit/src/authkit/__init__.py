@@ -10,7 +10,7 @@ from importlib.metadata import version as _version
 
 from authkit.bearer import Bearer, verify_access_token
 from authkit.config import AppConfig, Provider, discover
-from authkit.errors import MESSAGES, ConfigError, NotPermitted, SignInFailed
+from authkit.errors import MESSAGES, ConfigError, NotPermitted, SignInFailed, Unavailable
 from authkit.flow import (
     LOGIN_TTL_S,
     RENEW_AFTER_S,
@@ -51,6 +51,7 @@ __all__ = [
     "Provider",
     "SignInFailed",
     "SignedIn",
+    "Unavailable",
     "confirm_access",
     "discover",
     "finish_login",

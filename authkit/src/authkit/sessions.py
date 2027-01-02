@@ -3,7 +3,7 @@
 Install with the ``fastapi`` extra. Every app that signs people in through charon had the same
 ~200 lines: a cookie holding a random token, a table holding its hash, the subject, the roles
 here and the auth service's refresh token (which never leaves the server), roles confirmed
-again at most 60 seconds before writes or 15 minutes before reads, and five routes.
+again before every write and at most 15 minutes before reads, and five routes.
 :class:`BrowserSessions` provides this logic. The app supplies a :class:`SessionStore`
 and its registration (:class:`~authkit.config.AppConfig`) to get a router and dependencies.
 
@@ -19,17 +19,20 @@ from __future__ import annotations
 import hashlib
 import logging
 import secrets
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from time import monotonic, sleep
 from typing import Annotated, Any, Protocol
+from weakref import WeakValueDictionary
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from authkit.config import AppConfig
-from authkit.errors import MESSAGES, NotPermitted, SignInFailed
+from authkit.errors import MESSAGES, NotPermitted, SignInFailed, Unavailable
 from authkit.fastapi import mark
 from authkit.flow import (
     LOGIN_TTL_S,
@@ -49,6 +52,10 @@ logger = logging.getLogger(__name__)
 
 SESSION_TTL_S = 30 * 24 * 60 * 60
 SENSITIVE_RECHECK_S = 60
+# When another worker used this session's refresh token first: how often to take the new one,
+# and how long to wait for it to be stored.
+_ROTATION_TRIES = 3
+_ROTATION_WAIT_S = 1.0
 
 
 class StoredSession(Protocol):
@@ -97,6 +104,24 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+class _Check:
+    """One session's checks at the auth service, one at a time in this process: parallel requests
+    would spend the same single-use refresh token. Those that waited share the answer."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.began_at = float("-inf")
+        self.answered: bool | None = None  # True: confirmed. False: no answer. None: neither.
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Your sign-in can't be checked just now. Nothing was changed. Please try again.",
+        headers={"Retry-After": "5"},
+    )
+
+
 @dataclass
 class BrowserSessions:
     """One app's browser sign-in.
@@ -104,7 +129,7 @@ class BrowserSessions:
     ``config`` and ``store`` are called per request, so an app may build them late (they are
     responsible for expiring any signed registration and returning None when retired).
     ``role_age_s`` can tighten the read window for apps with sensitive GET endpoints.
-    Writes and roles above player always have a maximum 60-second window.
+    Roles above player read within 60 seconds. A write always asks the auth service first.
     ``dev_subject`` (a local-development stand-in) wins over any session and must never be set in
     a deployment. ``http`` and ``keys`` replace the network for tests.
     """
@@ -131,6 +156,8 @@ class BrowserSessions:
     def __post_init__(self) -> None:
         if not 0 < self.role_age_s <= RENEW_AFTER_S:
             raise ValueError("role_age_s must be between 1 and RENEW_AFTER_S")
+        self._checks: WeakValueDictionary[str, _Check] = WeakValueDictionary()
+        self._checks_lock = threading.Lock()
         self.session_cookie = f"{self.app}_session"
         self.login_cookie = f"{self.app}_login"
         # The member's seal, for /me. A cookie and not a column, so no app's store changes: it
@@ -155,36 +182,94 @@ class BrowserSessions:
     # -- who is asking ---------------------------------------------------------------------
 
     def signed_in(self, request: Request) -> str | None:
-        """The subject this browser is signed in as, renewing its roles when they are due;
-        None when nobody is (or the role is gone)."""
+        """The subject this browser is signed in as, None when nobody is (or the role is gone).
+
+        A write is allowed only by roles the auth service confirmed after the request came in;
+        a read, by roles confirmed within the read window. Raises HTTP 503, and keeps the
+        session, when that confirmation is due and the auth service doesn't answer.
+        """
         token = request.cookies.get(self.session_cookie)
         if not token:
             return None
-        store = self.store()
-        found = store.web_session(hash_token(token))
-        if found is None:
+        asked_at = getattr(request.state, "asked_at", None)
+        if asked_at is None:
+            asked_at = request.state.asked_at = monotonic()
+        key, store = hash_token(token), self.store()
+        found = store.web_session(key)
+        if found is None or self.config() is None:
             return None
-        cfg = self.config()
-        if cfg is None:
-            return None
+        if self._recent(request, found):
+            return self._holder(found)
+        # Held by the request too, so asking twice in one request is one check.
+        check = request.state.role_check = self._check(key)
+        with check.lock:
+            # What the last check did, if this request waited for it.
+            found, cfg = store.web_session(key), self.config()
+            if found is None or cfg is None:
+                return None
+            if self._recent(request, found):
+                return self._holder(found)
+            if check.began_at >= asked_at and check.answered is not None:
+                if not check.answered:
+                    raise _unavailable()
+                return self._holder(found)
+            check.began_at, check.answered = monotonic(), None
+            try:
+                subject = self._confirm(request, store, cfg, found)
+            except Unavailable:
+                check.answered = False
+                raise _unavailable() from None
+            check.answered = subject is not None or None
+            return subject
+
+    def _recent(self, request: Request, found: StoredSession) -> bool:
+        """Whether the stored roles are recent enough for this request. Never for a write."""
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            return False
         window = self.role_age_s
-        if self.role != PLAYER or request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if self.role != PLAYER:
             window = min(window, SENSITIVE_RECHECK_S)
-        if 0 <= time.time() - found.renewed_at < window:
-            held = Identity(found.subject, found.roles, found.session_id, None)
-            return found.subject if held.has_role(self.role) else None
-        try:
-            renewed = renew(
-                cfg,
-                Identity(found.subject, found.roles, found.session_id, found.refresh_token),
-                http=self.http,
-                keys=self.keys,
-            )
-        except SignInFailed as refused:
-            # A role taken away says so; anything else is a session that ran out.
-            store.end_web_sessions(token_hash=found.token_hash)
-            request.state.ended = "removed" if isinstance(refused, NotPermitted) else "expired"
-            return None
+        return 0 <= time.time() - found.renewed_at < window
+
+    def _holder(self, found: StoredSession) -> str | None:
+        held = Identity(found.subject, found.roles, found.session_id, None)
+        return found.subject if held.has_role(self.role) else None
+
+    def _check(self, key: str) -> _Check:
+        with self._checks_lock:
+            return self._checks.setdefault(key, _Check())
+
+    def _confirm(
+        self, request: Request, store: SessionStore, cfg: AppConfig, found: StoredSession
+    ) -> str | None:
+        """Ask the auth service for the roles now, and store what it says."""
+        for _ in range(_ROTATION_TRIES):
+            used = found.refresh_token
+            try:
+                renewed = renew(
+                    cfg,
+                    Identity(found.subject, found.roles, found.session_id, used),
+                    http=self.http,
+                    keys=self.keys,
+                )
+                break
+            except Unavailable:
+                raise
+            except SignInFailed as refused:
+                # A refresh token works once. Another worker may have just used this one.
+                if used and not isinstance(refused, NotPermitted):
+                    now = self._rotated(store, found.token_hash, used)
+                    if now is None:
+                        return None
+                    if now.refresh_token != used:
+                        found = now
+                        continue
+                # A role taken away says so; anything else is a session that ran out.
+                store.end_web_sessions(token_hash=found.token_hash)
+                request.state.ended = "removed" if isinstance(refused, NotPermitted) else "expired"
+                return None
+        else:
+            raise Unavailable("other workers kept renewing this session")
         if not renewed.has_role(self.role):
             store.end_web_sessions(token_hash=found.token_hash)
             request.state.ended = "removed"
@@ -199,6 +284,17 @@ class BrowserSessions:
         request.state.renewed_seal = (renewed.seal,)
         current = store.web_session(found.token_hash)
         return found.subject if current is not None and current.subject == found.subject else None
+
+    @staticmethod
+    def _rotated(store: SessionStore, key: str, used: str) -> StoredSession | None:
+        """The session once its refresh token is no longer ``used``, or as it is after a moment:
+        the worker that won may not have stored the new one yet."""
+        until = monotonic() + _ROTATION_WAIT_S
+        while True:
+            found = store.web_session(key)
+            if found is None or found.refresh_token != used or monotonic() >= until:
+                return found
+            sleep(0.05)
 
     def messages(self) -> dict[str, dict[str, str]]:
         """authkit's MESSAGES for this app: one title, body and action for each kind."""

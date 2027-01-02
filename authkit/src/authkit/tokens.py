@@ -11,7 +11,7 @@ from typing import Any, Protocol
 import jwt
 
 from authkit.config import AppConfig
-from authkit.errors import SignInFailed
+from authkit.errors import SignInFailed, Unavailable
 
 logger = logging.getLogger("authkit")
 
@@ -53,6 +53,9 @@ def _decode(cfg: AppConfig, token: str, keys: KeySource, require: list[str]) -> 
             leeway=cfg.leeway_s,
             options={"require": require},
         )
+    except jwt.PyJWKClientConnectionError as exc:
+        logger.warning("authkit_keys_unreachable app=%s", cfg.app)
+        raise Unavailable("signing keys unreachable") from exc
     except Exception as exc:
         # Logs why the token was rejected, never the token.
         # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
