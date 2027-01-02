@@ -12,8 +12,7 @@ colours, sizes or wording conventions for themselves.
 The values come from the montymi design system
 (https://claude.ai/artifact/E6uqkvc3ZR69xz8wdtE9bJ): its Board (dark) theme, Newsreader for
 screen titles, IBM Plex Sans for the UI, IBM Plex Mono for numbers (`tabular-nums`) and
-`kicker` labels, 4px corners, and borders instead of shadows (`shadow-float` only for things
-that float). The palette hues screens still name directly (`violet`, `emerald`, `red`, `amber`,
+`kicker` labels, round shapes and soft edges (see [Shape](#shape)). The palette hues screens still name directly (`violet`, `emerald`, `red`, `amber`,
 `sky`...) are folded onto the system's colors in `tailwind.config.js`, so no screen shows a hue
 the system does not have.
 
@@ -47,6 +46,31 @@ screen that works in chess with only the semantic names works there too.
 | `good` / `bad` / `warn` | `bg-good`, `text-bad`, `bg-warn` | progress and wins (pitch) / losses, errors and the coach's red pen (markup) / costs and mistakes (highlight) |
 | `time` | `bg-time` | anything about the clock (slate) |
 
+## Shape
+
+Nothing on a screen is a hard box. What you press is a pill, what holds something is a rounded
+card, and the bigger a thing is the rounder it is.
+
+| Class | Size | For |
+|-------|------|-----|
+| `rounded-sm` | 6px | badges, inline code |
+| `rounded` | 8px | small things inside a well |
+| `rounded-md`, `rounded-lg` | 12px | wells, `.field`, an icon's tile |
+| `rounded-xl` | 18px | a `Card`, or a row inside a larger card |
+| `rounded-2xl` | 24px | a `Sheet`, a list held in one card |
+| `rounded-full` | pill | buttons, chips, avatars, dots, meters |
+
+- **A thing inside a rounded thing is less round**: with 6px between them, `rounded-xl` sits in
+  `rounded-2xl`.
+- **Edges are soft.** `shadow-card` (a hairline and a short shadow) marks a surface resting on the
+  page, in place of a border. `shadow-float` is for what floats above it.
+- **Lines divide, they do not enclose.** `border-line` goes between a bar and the page, not around
+  a group. Only a `.field` is outlined (`line-strong`), so its edge can be seen.
+- **Buttons have a fill, not an outline.** `secondary` is a faint fill of ink; `primary` is accent.
+- **Tables, boards and graph paper stay square.**
+
+An app with its own light theme sets `--shadow-card` beside its colours: the kit's is for dark.
+
 Type: `section-title` for a section's heading, `section-title-sm` for a heading inside one,
 `text-sm` for reading, `text-xs` only for notes and labels.
 
@@ -55,17 +79,19 @@ Type: `section-title` for a section's heading, `section-title-sm` for a heading 
 | Component | Use |
 |-----------|-----|
 | `Button` | `variant="primary"` once per view; `secondary` and `quiet` for the rest |
+| `.field` | the class for an input, textarea or select: 44px high, 16px type on a phone so iOS does not zoom, the select with its own arrow |
 | `Card`, `Section` | a raised surface; a titled part of a screen with an optional line and action (such as a "?") |
 | `Note`, `Eyebrow` | a muted note; a small uppercase label above what it names |
 | `Stat` | a number that matters, with what it is and what it means |
 | `Meter` | a bar filled to a share, with its sentence for screen readers |
 | `Trend` | a rate game by game against a dashed start and a solid goal (lower is better), with its sentence for screen readers |
-| `ChipGroup` | one choice among a few (a radio group) |
+| `ChipGroup` | one choice among a few (a radio group), as a switch: the chosen chip is raised out of its well |
 | `Disclosure` | detail folded away behind a summary that says what is inside |
-| `Sheet` | help or a short task over the screen (a dialog; Escape and outside click close it) |
+| `Sheet` | help or a short task over the screen (a dialog; Escape and outside click close it): it rises from the bottom on a phone and sits at the side from `sm` |
 | `TabBar` | the app's places: a bar along the bottom on a phone, a rail on a wider screen; tabs are links, the current one `aria-current="page"` |
 | `Shelf`, `ShelfCard` | a row of cards to browse sideways, each card one button; the Library is made of these |
 | `ContinueBar` | what the player left part-way, one tap from going back to it |
+| `ProfileSeal` | the account control in every app's header: a tap opens the app's own profile, a hold (or Shift+Enter) returns to Styx home with the dial of apps open; draws the member's seal when given one |
 
 ## Keeping it
 

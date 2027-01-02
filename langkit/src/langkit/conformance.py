@@ -13,7 +13,7 @@ mistake is found before a deploy:
         assert conformance.guide_problems(GRAMMAR["guide"]) == []
 
 ``guide_problem`` is the one Python statement of the guide rule: Charon's conformance.py uses it,
-and ``registry/fixtures/guide.json`` in the charon repo holds it and Hades' Rust version to the
+and ``auth-mcp/tests/fixtures/guide.json`` in the hades repo holds it and Hades' Rust version to the
 same cases.
 """
 

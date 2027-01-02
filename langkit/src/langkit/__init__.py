@@ -56,7 +56,7 @@ class Verb:
     kind: str
     effect: str
     about: str
-    # Open to services (charon docs/contracts/sesh-tracker.md): only a verb that says so may be
+    # Open to services (hades docs/contracts/sesh-tracker.md): only a verb that says so may be
     # used by a service through the gateway; every other verb is closed to them. Served as
     # "services": true, and left out when false, so a grammar without it is unchanged.
     services: bool = False
@@ -99,7 +99,7 @@ def runs(
     return out
 
 
-# --- Idempotency keys (runs.idempotency, charon docs/contracts/language.md) -------------------
+# --- Idempotency keys (runs.idempotency, hades docs/contracts/language.md) -------------------
 #
 # A key store keeps, per (person, key), the request's fingerprint and, once the change ran, its
 # answer. run_request uses four calls:
@@ -125,7 +125,7 @@ logger = logging.getLogger("langkit")
 # a request that holds the key (or died holding it).
 OUTCOMES = ("new", "replay", "conflict", "in_progress")
 # What a person reads (an agent relays it): plain words, no "idempotency key". MAY_HAVE_RUN is
-# also the gateway's sentence for the same moment (montymi/mcp idempotency.py), word for word.
+# also the gateway's sentence for the same moment (montymi/charon idempotency.py), word for word.
 MAY_HAVE_RUN = "This may already have run, or may still be running, so nothing ran again."
 KEY_REUSED = (
     "This was sent as a repeat of a different request, so nothing ran. "
@@ -401,6 +401,8 @@ def sqlalchemy_run(session: Any) -> Callable[[str, tuple], Any]:
         parts = sql.split("?")
         named = "".join(p + (f":p{i}" if i < len(params) else "") for i, p in enumerate(parts))
         now = current if current is not None else session()
+        # The SQL is the caller's own constant text with ? placeholders; every value is bound.
+        # nosemgrep: opengrep-rules.python.sqlalchemy.security.audit.avoid-sqlalchemy-text
         result = now.execute(text(named), {f"p{i}": v for i, v in enumerate(params)})
         return list(result) if result.returns_rows else []
 

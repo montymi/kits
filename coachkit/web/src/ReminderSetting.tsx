@@ -16,7 +16,7 @@ import {
   unsupportedReason,
   type ReminderView,
 } from './reminder';
-import { Button } from '@montymi/designkit';
+import { Button, t } from '@montymi/designkit';
 import { words } from './host';
 
 const TIME_INPUT =
@@ -60,7 +60,7 @@ export function ReminderSetting() {
     try {
       setView(await action());
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : 'That did not work. Try again.');
+      setProblem(caught instanceof Error ? caught.message : t('That did not work. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -77,17 +77,22 @@ export function ReminderSetting() {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1">
-        Daily reminder.{' '}
+        {t('Daily reminder.')}{' '}
         {on
-          ? `On, at ${view.reminder?.at}. It names what is waiting and opens on the first ${words().item}.`
-          : 'Off. Once a day at a time you choose, naming what is waiting; never in your quiet hours, and not on a day you have already done.'}
+          ? t('On, at {time}. It names what is waiting and opens on the first {item}.', {
+              time: view.reminder?.at ?? at,
+              item: words().item,
+            })
+          : t(
+              'Off. Once a day at a time you choose, naming what is waiting; never in your quiet hours, and not on a day you have already done.',
+            )}
       </legend>
       {unsupported ? (
         <p>{unsupported}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={`${ids}-at`}>At</label>
+            <label htmlFor={`${ids}-at`}>{t('At')}</label>
             <input
               id={`${ids}-at`}
               type="time"
@@ -103,11 +108,11 @@ export function ReminderSetting() {
               checked={quiet}
               onChange={(event) => setQuiet(event.target.checked)}
             />
-            Quiet hours
+            {t('Quiet hours')}
           </label>
           {quiet && (
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`${ids}-from`}>From</label>
+              <label htmlFor={`${ids}-from`}>{t('From')}</label>
               <input
                 id={`${ids}-from`}
                 type="time"
@@ -115,7 +120,7 @@ export function ReminderSetting() {
                 onChange={(event) => setQuietFrom(event.target.value)}
                 className={TIME_INPUT}
               />
-              <label htmlFor={`${ids}-to`}>to</label>
+              <label htmlFor={`${ids}-to`}>{t('to')}</label>
               <input
                 id={`${ids}-to`}
                 type="time"
@@ -131,11 +136,11 @@ export function ReminderSetting() {
               disabled={busy}
               onClick={() => void save()}
             >
-              {on ? 'Save changes' : 'Turn on the reminder'}
+              {on ? t('Save changes') : t('Turn on the reminder')}
             </Button>
             {on && (
               <Button variant="quiet" disabled={busy} onClick={() => void act(removeReminder)}>
-                Turn it off
+                {t('Turn it off')}
               </Button>
             )}
           </div>

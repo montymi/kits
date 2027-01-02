@@ -1,0 +1,73 @@
+{
+  "authority": "disposable_test_pair_only",
+  "encoding": "Existing Rust-produced signatures packed in Ed25519 then ML-DSA-65 order; exact payload and signed transcript retained. No signing performed during fixture conversion.",
+  "epoch": 7,
+  "files": {
+    "ed25519.hex": {
+      "sha256": "1de0f6ae2de9b96e86d09b5071b44217ea3135d01c8475423b01dfe4e72a9e70",
+      "size": 65
+    },
+    "envelope.json": {
+      "sha256": "8a2e507085b06c4248b780f2dbf252ae93f2faa523457e3be572d0fc715f8a3b",
+      "size": 5967
+    },
+    "mldsa65.hex": {
+      "sha256": "88b65766d1c601cc3310c4c422ba3d83e0a7844cd9fc633e4ec9ec3da4a7bf72",
+      "size": 3905
+    }
+  },
+  "mode": "isolated_fixture",
+  "payload_sha256": "b1a62d1db8cf438ac7a161f58be4c8a9580b3bad6a446dd26c565f7a35ae3b6f",
+  "profile": "montymi-ed25519-mldsa65-prototype-v1",
+  "purpose": "symphony.admission.v1",
+  "schema": "cryptokit.fixed-envelope/1",
+  "source": {
+    "artifact_id": 17383959143,
+    "artifact_sha256": "09b992713e4016ec3ce4dc76e26841a1b92b9c0fedbf3ae33fbcfa9a64238c49",
+    "checked_out_commit": "34b1d2332ece9094f827230d6528310d44d5f717",
+    "directory": "admission-rust-vector",
+    "original_public_files": {
+      "ed.pub": {
+        "sha256": "9a4ee861189b874f2e16fa3ffe9bf7a7380d32baccc5cdb1c246b5fa5bc25e53",
+        "size": 32
+      },
+      "ed.sig": {
+        "sha256": "aaaf5483bbb05a992f0c51a7ff71883b41b82c4f7c9d3d9cca70db2a6942eeea",
+        "size": 64
+      },
+      "epoch": {
+        "sha256": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+        "size": 1
+      },
+      "key-id": {
+        "sha256": "7e2d4e27858769e1d4b9788d0fbc541c0fbb9bb82e092a594f0cd4a423f38101",
+        "size": 96
+      },
+      "payload": {
+        "sha256": "b1a62d1db8cf438ac7a161f58be4c8a9580b3bad6a446dd26c565f7a35ae3b6f",
+        "size": 963
+      },
+      "pq.pub": {
+        "sha256": "a6cbb650c3000c24f9f7a448ae64b562c2dfdcbd0b73809c283240ee32a426f8",
+        "size": 1952
+      },
+      "pq.sig": {
+        "sha256": "1ef5319c9e2b1a5aa41ee8ddaad0f16d756e51fb1717964432c0ba6b4eaae892",
+        "size": 3309
+      },
+      "purpose": {
+        "sha256": "10d200cacf65f9660d2cde6cd844834497619f465bbdce91df11eaa15e93ee2a",
+        "size": 21
+      },
+      "transcript": {
+        "sha256": "1a19c9428c2494c8539f5a4a91b1349181ff9d63f06a40f1e6ee67bde1930129",
+        "size": 1111
+      }
+    },
+    "producer": "aws-lc-rs 1.20.0",
+    "pull_request": 29,
+    "pull_request_head": "64213a939f3fc11da9caa640418deca74176e61b",
+    "repository": "https://github.com/montymi/kits",
+    "workflow_run": 50672900467
+  }
+}

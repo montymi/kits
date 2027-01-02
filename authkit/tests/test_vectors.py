@@ -1,5 +1,5 @@
 """authkit.network agrees with Charon on every signed sign-in example in vectors/signin.json
-(written by charon auth-mcp/tests/signin_vectors.rs): it accepts exactly the ones marked accept.
+(written by hades auth-mcp/tests/signin_vectors.rs): it accepts exactly the ones marked accept.
 Any other implementation of the checker (the template's TypeScript) runs the same file."""
 
 import json

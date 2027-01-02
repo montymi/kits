@@ -8,6 +8,8 @@
  */
 import { useId, useState, type PointerEvent } from 'react';
 
+import { locale, t } from '@montymi/designkit';
+
 /** One reading of the measure: when (seconds) and how much. */
 export interface Point {
   at: number;
@@ -26,7 +28,7 @@ interface TrendLineProps {
 }
 
 function day(at: number): string {
-  return new Date(at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(at * 1000).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 }
 
 export function TrendLine({ title, summary, points, format }: TrendLineProps) {
@@ -127,13 +129,13 @@ export function TrendLine({ title, summary, points, format }: TrendLineProps) {
       </div>
       <details className="text-xs text-muted">
         <summary className="cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-          Show as a table
+          {t('Show as a table')}
         </summary>
         <table id={tableId} className="mt-1 w-full tabular-nums">
           <thead>
             <tr>
               <th scope="col" className="text-left font-normal">
-                Date
+                {t('Date')}
               </th>
               <th scope="col" className="text-right font-normal">
                 {title}

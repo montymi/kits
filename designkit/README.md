@@ -39,6 +39,86 @@ The app's page loads the fonts (Newsreader, IBM Plex
 Sans and Mono). Use the names, never palette shades: `tests/kit.test.ts` keeps the kit that way,
 and an app can run the same patterns over its own screens.
 
+## Moving to 0.5
+
+0.5 rounds the system off: buttons and chips are pills, cards have a soft edge in place of a border,
+and a `Sheet` rises from the bottom of a phone. No component's props changed. In an app:
+
+- **Every `rounded-*` class is rounder** (`rounded-md` was 4px and is 12px). Look at small things
+  that spell one themselves, such as squares, badges and tooltips.
+- **A light theme sets `--shadow-card`** beside its colours.
+- **A `border border-line` around a box** is better as `shadow-card`, and an input's own classes as
+  `field`.
+
+What each shape is for is in [design-system.md](design-system.md#shape).
+
+From 0.5.1, `Sheet` moves focus to Close once, keeps Tab and Shift+Tab inside, and returns
+focus to the opener if it is still mounted. Escape closes only the top sheet. An inline
+`onClose` is safe to use in a form that updates as you type.
+
+## The profile icon
+
+Every app shows the same account control, so a member always knows where they are on the network.
+
+```tsx
+import { ProfileSeal } from "@montymi/designkit";
+
+<ProfileSeal onProfile={() => setProfileOpen(true)} />
+```
+
+A tap calls `onProfile`: the app opens its own profile. A hold (felt as a short vibration on phones
+that can), or Shift+Enter, goes to Styx home
+with the dial open (`https://styx.montymi.com/#dial`), where the member's other apps are one tap
+away. When one of the member's TVs is on (Edge says which), the hold first offers it: chosen, the TV
+opens the same page and follows the member from app to app until they hold again and stop it. An app
+whose address does not say what is on its screen gives one that does with `setScreenPlace(url)`
+from `@montymi/designkit/profile-seal.js`. An app with a Content-Security-Policy needs
+`https://edge.montymi.com` in `connect-src`; without it the hold goes straight to the dial.
+Pass `home` for another network or `onHome` to do something else. Pass `seal` (a
+`{ form, colour, mark }` from Styx, checked with `cleanSeal`) to draw the member's own seal; without
+one it is a plain person mark. authkit gives an app the seal as `seal` in
+`/api/auth/me`.
+
+An app with no React or no design tokens uses the same control as an element, from one plain file
+with no build: `import "@montymi/designkit/profile-seal.js"`, or a copy of
+[`element/profile-seal.js`](element/profile-seal.js).
+
+```html
+<profile-seal me="/api/auth/me"></profile-seal>
+```
+
+It reads the seal from that address, or from a `seal="round-moss-wave"` attribute. A tap goes to the
+member's profile on Styx unless a `profile` listener calls `preventDefault()`.
+
+## Languages
+
+An app says its words in more than one language through the kit (`src/language.tsx`). The English
+sentence is written where it is used and is also the key, so a missing translation reads as English
+and an app that connects no languages is unchanged.
+
+```tsx
+import { connectLanguages, LanguagePicker, LanguageRoot, t, tn } from "@montymi/designkit";
+
+await connectLanguages({
+  languages: [{ code: "en", name: "English" }, { code: "es", name: "Español" }],
+  catalogs: { es: () => import("./locales/es").then((found) => found.es) },
+  storageKey: "my-app-language",
+  cookie: "my_app_language", // optional: tells the server which language the page is in
+});
+root.render(<LanguageRoot>{() => <App />}</LanguageRoot>);
+
+t("Take back {move}", { move: "Nf3" });
+tn(count, "{count} game", "{count} games"); // keyed by the plural, with a form per plural rule
+t("Draw", undefined, "offer"); // keyed "Draw##offer", where one English word needs two
+```
+
+- `LanguagePicker` switches the page in place and keeps the choice on the device.
+- `t` reads the language when it is called. Text kept in a module constant would keep the language
+  the page started in: mark it with `msg("…")` and call `t` where it is shown, or use a getter.
+- `useLanguage()` as an effect's dependency fetches the server's text again after a switch.
+- `rich` puts elements in a sentence, so its word order can change. `locale()` is for `Intl`.
+- The kit brings its own words in Spanish (`src/locales/es.ts`); an app's catalog wins over them.
+
 ## Reusable configurator
 
 The controlled editor is extracted from [next-template](https://github.com/montymi/next-template).

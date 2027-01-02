@@ -14,6 +14,37 @@ import {
   type ReactNode,
 } from 'react';
 
+import { t } from './language';
+
+export {
+  LanguagePicker,
+  LanguageRoot,
+  connectLanguages,
+  language,
+  locale,
+  msg,
+  rich,
+  setLanguage,
+  t,
+  tn,
+  useLanguage,
+  type Catalog,
+  type Language,
+  type LanguageSetup,
+  type PluralForms,
+  type Vars,
+} from './language';
+
+export {
+  ProfileSeal,
+  SEAL_COLOURS,
+  SEAL_FORMS,
+  SEAL_MARKS,
+  STYX_DIAL,
+  cleanSeal,
+  type Seal,
+} from './profile-seal';
+
 // --- Text ------------------------------------------------------------------------------------
 
 /** A note under a heading or beside a number: small, muted, readable. */
@@ -62,7 +93,7 @@ export function Card({
 } & Record<string, unknown>) {
   return (
     <Tag
-      className={`flex flex-col gap-3 rounded-md border border-line bg-raised p-4 ${className}`}
+      className={`flex flex-col gap-3 rounded-xl bg-raised p-4 shadow-card ${className}`}
       {...rest}
     >
       {children}
@@ -270,7 +301,7 @@ export function ChipGroup<T extends string | number | undefined>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1">
+    <div role="radiogroup" aria-label={label} className="flex w-fit max-w-full flex-wrap items-center rounded-3xl bg-inset px-1">
       {options.map((option) => (
         <button
           key={String(option.value ?? 'all')}
@@ -278,13 +309,18 @@ export function ChipGroup<T extends string | number | undefined>({
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`min-h-11 rounded-md px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
-            value === option.value
-              ? 'bg-accent text-on-accent'
-              : 'text-muted hover:bg-ink/10 hover:text-ink-soft'
-          }`}
+          className="group flex min-h-11 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
-          {option.label}
+          {/* The whole 44px takes the tap; the pill drawn in it is smaller. */}
+          <span
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium motion-safe:transition-colors motion-safe:duration-150 ${
+              value === option.value
+                ? 'bg-raised text-accent shadow-card'
+                : 'text-muted group-hover:text-ink'
+            }`}
+          >
+            {option.label}
+          </span>
         </button>
       ))}
     </div>
@@ -317,9 +353,24 @@ export function Disclosure({
 
 // --- Sheet -----------------------------------------------------------------------------------
 
+// A second sheet (for example, help over an editor) owns the keyboard until it closes.
+const openSheets: HTMLElement[] = [];
+
+function tabStops(dialog: HTMLElement) {
+  // Re-read on Tab: editing can add fields, hide sections or disable the last button.
+  const controls = dialog.querySelectorAll<HTMLElement>(
+    'a[href], summary, button, input, select, textarea, [tabindex], [contenteditable="true"]',
+  );
+  return Array.from(controls).filter((element) =>
+    element.tabIndex >= 0 && !element.matches(':disabled, input[type=hidden]') &&
+    !element.closest('[hidden], [inert]') && element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility === 'visible',
+  );
+}
+
 /**
  * A panel over the screen for help or a short task: a dialog with a title, closed by its
- * button, Escape, or a click outside. Focus moves into it when it opens.
+ * button, Escape, or a click outside. Tab stays inside until focus returns to the opener.
  */
 export function Sheet({
   title,
@@ -334,31 +385,59 @@ export function Sheet({
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Inline callbacks change as the user types. Do not refocus Close on each render.
+  const latestClose = useRef(onClose);
+  useEffect(() => { latestClose.current = onClose; }, [onClose]);
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previous = document.activeElement;
+    openSheets.push(dialog);
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (event.defaultPrevented || event.isComposing || openSheets[openSheets.length - 1] !== dialog) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        latestClose.current();
+      }
+      if (event.key !== 'Tab') return;
+      const stops = tabStops(dialog);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active) || active === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const index = openSheets.indexOf(dialog);
+      openSheets.splice(index, 1);
+      if (index === openSheets.length && previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
+    };
+  }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-inset/70" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-end bg-[rgb(0_0_0/0.45)] sm:items-stretch sm:p-3" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-5 shadow-float"
+        className="flex max-h-[88%] w-full flex-col gap-4 overflow-y-auto rounded-t-2xl bg-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-float sm:max-h-none sm:max-w-md sm:rounded-2xl"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="section-title">
             {title}
           </h2>
-          <button ref={closeRef} type="button" className="btn btn-quiet btn-sm" onClick={onClose}>
-            Close
+          <button ref={closeRef} type="button" className="btn btn-quiet -mr-2 min-h-11" onClick={onClose}>
+            {t('Close')}
           </button>
         </div>
         <div className="flex flex-col gap-3 text-sm text-ink-soft">{children}</div>
@@ -395,7 +474,7 @@ export function TabBar<T extends string>({
 }) {
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t('Sections')}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:left-0 md:right-auto md:w-20 md:border-r md:border-t-0 md:pb-0 md:pt-4"
     >
       <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around md:h-auto md:flex-col md:justify-start md:gap-2">
@@ -448,18 +527,18 @@ export function ContinueBar({
 }) {
   return (
     <aside
-      aria-label="Continue"
-      className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-md border border-line bg-raised px-4 py-2 shadow-float md:bottom-4 md:left-24"
+      aria-label={t('Continue')}
+      className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-full border border-line bg-raised px-4 py-2 shadow-float md:bottom-4 md:left-24"
     >
       <p className="min-w-0 flex-1 truncate text-sm text-ink">
         {label}
         {detail && <span className="text-muted"> · {detail}</span>}
       </p>
       <Button variant="primary" size="sm" onClick={onResume}>
-        Resume
+        {t('Resume')}
       </Button>
-      <Button variant="quiet" size="sm" onClick={onDismiss} aria-label={`Not now: ${label}`}>
-        Not now
+      <Button variant="quiet" size="sm" onClick={onDismiss} aria-label={t('Not now: {label}', { label })}>
+        {t('Not now')}
       </Button>
     </aside>
   );
@@ -525,7 +604,7 @@ export function Shelf({
               <button
                 type="button"
                 className={arrow}
-                aria-label={`Earlier in ${title}`}
+                aria-label={t('Earlier in {title}', { title })}
                 disabled={ends.start}
                 onClick={() => step(-1)}
               >
@@ -534,7 +613,7 @@ export function Shelf({
               <button
                 type="button"
                 className={arrow}
-                aria-label={`More in ${title}`}
+                aria-label={t('More in {title}', { title })}
                 disabled={ends.end}
                 onClick={() => step(1)}
               >
@@ -574,7 +653,7 @@ export function ShelfCard({
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full min-h-24 w-full flex-col items-start gap-1 rounded-md bg-raised p-4 text-left ring-1 ring-line hover:bg-inset motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex h-full min-h-24 w-full flex-col items-start gap-1 rounded-xl bg-raised p-4 text-left shadow-card hover:bg-inset motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
       >
         <span className="text-sm font-semibold text-ink">{title}</span>
         {detail && <span className="text-xs text-ink-soft">{detail}</span>}

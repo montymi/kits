@@ -110,6 +110,75 @@ MaybeReader = Annotated[str | None, Depends(sessions.optional)]   # None for a g
 `current` counts as a role check for `unguarded_routes`. Cookies are named `<app>_session` and
 `<app>_login`. Needs the `fastapi` extra (it brings `python-multipart` for the logout notice).
 
+### SQLite browser handles (`authkit.sqlite_sessions`)
+
+`Sessions` provides the persisted browser handles used by Observation and Ariadne. Install
+the `fastapi` extra and keep each app's existing private SQLite path shared by all its workers:
+
+```python
+from pathlib import Path
+from authkit.sqlite_sessions import RECHECK_S, TTL_S, Sessions
+
+sessions = Sessions(Path("/private/browser-sessions.sqlite3"))
+token = sessions.start(cfg, identity)
+subject = sessions.subject(cfg, token, "admin")  # None means sign in again
+sessions.logout(token)
+sessions.end(notice)  # a verified AuthKit back-channel logout notice
+```
+
+The app continues to own its routes and cookies. Handles have an eight-hour absolute lifetime
+(`TTL_S`); renewal rechecks the requested role after 60 seconds (`RECHECK_S`). Workers coordinate
+renewal through a 30-second SQLite lease without holding a database lock across the HTTP call.
+A concurrent request receives HTTP 503 while renewal is active; a stale lease ends the session.
+Logout may delete the row during renewal, and a late renewal cannot recreate it.
+
+Call `sessions.profile(cfg, token, role)` for the same revalidation plus the display seal,
+or `None` if the handle is no longer valid. A renewal with no valid seal retains the last valid
+one for that handle; a newly signed-in handle starts with only its own verified claim.
+The additive `browser_session_seals` table leaves the original seven-column table intact.
+Existing sessions without a seal acquire it at their next successful provider renewal.
+
+### Upgrading to 0.7.0
+
+The `<profile-seal>` element that `profile_seal_js()` serves offers the member's TVs when its button is
+held and one is on, and a chosen TV follows them (designkit's README says how). An app with a
+Content-Security-Policy adds `https://edge.montymi.com` to `connect-src`; without it a hold goes
+straight to the dial, as before. The web package shares the release version; it is unchanged.
+
+### Upgrading to 0.6.0
+
+`Identity.seal` and `seal` in `BrowserSessions`' `/api/auth/me` (see "The member's seal"). Nothing to
+change: no store, scope or setting. The web package shares the release version; it is unchanged.
+
+### Upgrading to 0.5.1
+
+Apps with the copied `browser_sessions.py` module can replace its imports with
+`from authkit.sqlite_sessions import Sessions, TTL_S` and delete the local copy. Tests that patch
+the module's clock or renewal function can use `from authkit import sqlite_sessions as browser_sessions`.
+Keep the database path, registration and state secret unchanged: the table schema, opaque token
+format, credential context and persisted row representation are preserved, so existing sessions
+remain readable without a database migration. The package tests include a persisted row produced
+by the original implementation and identify its immutable source revision.
+
+`authkit.sessions.BrowserSessions` continues to support its existing `SessionStore` integration.
+This release adds the SQLite API without changing that adapter, dependencies or proof profiles.
+The web package shares the release version; its implementation is unchanged.
+
+### Upgrading to 0.5.0
+
+The optional `authkit.proofs` adapter verifies serialized CryptoKit evidence and
+returns its exact payload bytes. Install the separately released `montymi-cryptokit`
+wheel with its release checksum when enabling this adapter; existing OIDC and
+session callers do not need it. A missing verifier or invalid proof raises
+`NotPermitted`.
+
+Supply the trusted key pair, epoch and expected operation purpose independently of
+the incoming envelope. Apply the application's existing authority, audience, expiry
+and replay rules after verification. A verified proof alone grants no permission.
+The [CryptoKit transport and release contract](../cryptokit/README.md) defines the
+experimental profile and conformance evidence. This release does not activate the
+profile on existing sign-in or protected execution routes.
+
 ### Upgrading to 0.4.1
 
 In Python, `BrowserSessions` checks the registration on each request and rechecks roles
@@ -164,6 +233,15 @@ They still require an exact project audience and a role in that project.
 The reference app validates these settings before startup, keeps cookies secure and
 host-only, verifies the origin of browser writes and logout, and limits the test user
 to explicit local development. Copy these deployment checks along with the session routes.
+
+## The member's seal
+`Identity.seal` is the icon the member drew on Styx, as `{"form", "colour", "mark"}`, or `None`.
+It comes in the verified ID token at sign-in and at each renewal; there is no scope to ask for.
+`BrowserSessions` keeps it beside the session and `/api/auth/me` returns it as `seal` when there is
+one, with nothing for the app's store to add. Give that to designkit's `<ProfileSeal seal={...} />`,
+which draws a person mark without it. An app with no npm build serves `authkit.seal.profile_seal_js()`
+as a module and writes `<profile-seal me="/api/auth/me">`. A seal changed on Styx shows here after the next renewal that
+`/me` makes, or the next sign-in.
 
 ## Linking accounts from before Charon
 With `google_sub=True`, `Identity.google_sub` is the player's Google `sub`, read from the

@@ -1,0 +1,85 @@
+name: promotion evidence
+# Called by a reviewed app workflow on protected main, after the seven required jobs.
+# CI attestation is not an operator receipt. No provider or Hades credentials here.
+on:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: promotion
+    steps:
+      - name: Require the protected caller and exact run attempt
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          PROTECTED: ${{ github.ref_protected }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -eu
+          test "$REF" = refs/heads/main
+          test "$PROTECTED" = true
+          test "$WORKFLOW_REF" = "$REPO/.github/workflows/promotion.yml@refs/heads/main"
+      - name: Download only this attempt's build evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion-candidate-${{ github.run_attempt }}
+          path: candidate
+      - name: Independently read actual job conclusions and validate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -eu
+          gh api --paginate --slurp "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          def unique(pairs):
+              out = dict(pairs)
+              if len(out) != len(pairs):
+                  raise ValueError("duplicate field")
+              return out
+
+          required = {"build", "authkit", "signed_out", "authenticated", "pkce", "logout", "revoked"}
+          jobs = [job for page in json.loads(Path("jobs.json").read_bytes()) for job in page["jobs"]]
+          revision = os.environ["REVISION"]
+          for name in required:
+              matches = [job for job in jobs if job["name"] == name]
+              if (len(matches) != 1 or matches[0]["conclusion"] != "success"
+                      or matches[0]["head_sha"] != revision):
+                  raise SystemExit(f"required check not successful at revision: {name}")
+
+          path = Path("candidate/release.json")
+          if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+              raise SystemExit("missing or invalid release")
+          release = json.loads(path.read_bytes(), object_pairs_hook=unique)
+          digests = {"image", "authkit", "manifest", "config"}
+          if (not isinstance(release, dict) or set(release) != digests | {"revision", "origin"}
+                  or release["revision"] != revision
+                  or not all(isinstance(release[k], str) and re.fullmatch(r"sha256:[0-9a-f]{64}", release[k])
+                             for k in digests)
+                  or not isinstance(release["origin"], str)
+                  or not re.fullmatch(r"https://[a-z0-9-]+\.montymi\.com", release["origin"])):
+              raise SystemExit("invalid release evidence")
+          Path("promotion.json").write_text(json.dumps(
+              {"release": release, "checks": {name: "success" for name in sorted(required)}},
+              sort_keys=True, separators=(",", ":")), encoding="utf-8")
+          PY
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: promotion.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: promotion-evidence-${{ github.run_attempt }}
+          path: promotion.json
+          if-no-files-found: error

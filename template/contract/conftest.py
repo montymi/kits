@@ -127,6 +127,8 @@ def app_url(idp, tmp_path_factory):
             str(port),
         ]
     with open(log, "wb") as out:
+        # A test fixture that starts the reference app from an argument list, with no shell.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit, opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
         proc = subprocess.Popen(command, env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
             deadline = time.time() + 30

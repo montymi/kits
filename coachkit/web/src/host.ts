@@ -8,7 +8,12 @@
  * @module coachkit/host
  */
 
-/** The words the coach's copy uses, in the app's own terms. */
+/**
+ * The words the coach's copy uses, in the app's own terms and the reader's language: an app in
+ * several languages gives getters, so each read answers in the current one. The coach's own
+ * sentences go through `t` from @montymi/designkit, so the app's catalog translates them whole,
+ * with the gender and article its nouns need.
+ */
 export interface CoachWords {
   /** The app's name as a person sees it on their device ("Chess"). */
   app: string;

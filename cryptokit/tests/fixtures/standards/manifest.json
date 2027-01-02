@@ -1,0 +1,88 @@
+{
+  "schema": "montymi.cryptokit.public-standard-vectors/1",
+  "scope": "Published positive primitive verification cases. No hybrid-envelope or production authorization claim.",
+  "extraction": "Only public_key, message and signature bytes are retained. Source hex is decoded unchanged, then rendered as lowercase hex with line wrapping. No private key material is included.",
+  "fixtures": [
+    {
+      "id": "rfc8032-ed25519-test2",
+      "algorithm": "Ed25519",
+      "expected": "valid",
+      "files": {
+        "public_key": {
+          "path": "rfc8032-ed25519-test2/public_key.hex",
+          "bytes": 32,
+          "sha256": "39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f"
+        },
+        "message": {
+          "path": "rfc8032-ed25519-test2/message.hex",
+          "bytes": 1,
+          "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
+        },
+        "signature": {
+          "path": "rfc8032-ed25519-test2/signature.hex",
+          "bytes": 64,
+          "sha256": "4f6c8aac3951c1a998dce0fb3e1105e2457e53f409ef28ed0b072ddd43aefa72"
+        }
+      },
+      "source": {
+        "url": "https://www.rfc-editor.org/rfc/rfc8032.html#section-7.1",
+        "document": "RFC 8032",
+        "section": "7.1",
+        "test": "TEST 2",
+        "published": "2017-01"
+      }
+    },
+    {
+      "id": "nist-mldsa65-tg3-tc45",
+      "algorithm": "ML-DSA-65",
+      "expected": "valid",
+      "files": {
+        "public_key": {
+          "path": "nist-mldsa65-tg3-tc45/public_key.hex",
+          "bytes": 1952,
+          "sha256": "ca7ddb14fd0c19820ff34434b55b8c4c97f36d2520842c07fb44b4cb26fab9c1"
+        },
+        "message": {
+          "path": "nist-mldsa65-tg3-tc45/message.hex",
+          "bytes": 3310,
+          "sha256": "5e1623733c447b9267be692a1d1a11253d032e9b527abedb9be637842fff4486"
+        },
+        "signature": {
+          "path": "nist-mldsa65-tg3-tc45/signature.hex",
+          "bytes": 3309,
+          "sha256": "30f8f0672b34af357cd987d3bf5e2438f212f878d8f331105eacd8a12e6a661d"
+        }
+      },
+      "source": {
+        "repository": "usnistgov/ACVP-Server",
+        "commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+        "vsId": 42,
+        "mode": "sigGen",
+        "revision": "FIPS204",
+        "tgId": 3,
+        "tcId": 45,
+        "testType": "AFT",
+        "parameterSet": "ML-DSA-65",
+        "deterministic": true,
+        "signatureInterface": "external",
+        "preHash": "pure",
+        "externalMu": false,
+        "context_hex": "",
+        "files": {
+          "internalProjection.json": {
+            "url": "https://github.com/usnistgov/ACVP-Server/blob/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigGen-FIPS204/internalProjection.json",
+            "path": "gen-val/json-files/ML-DSA-sigGen-FIPS204/internalProjection.json",
+            "git_blob_sha1": "681285cb4ffccd421c6c4e263774c63208036b8e",
+            "sha256": "ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6"
+          },
+          "expectedResults.json": {
+            "url": "https://github.com/usnistgov/ACVP-Server/blob/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigGen-FIPS204/expectedResults.json",
+            "path": "gen-val/json-files/ML-DSA-sigGen-FIPS204/expectedResults.json",
+            "git_blob_sha1": "b433c5833c5cdc9172b8198bde1be902e0d60bbc",
+            "sha256": "17bf0355c6e30c58bf2947d01c1018c0290cb675faf1801a480ab2887e435261"
+          }
+        }
+      }
+    }
+  ]
+}

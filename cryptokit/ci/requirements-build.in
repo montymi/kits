@@ -1,0 +1,5 @@
+# Build tools for the isolated CryptoKit/AuthKit conformance environment.
+# The supported dependency ranges in each package remain separate.
+pip==26.3
+setuptools==84.2.1
+wheel==0.48.0

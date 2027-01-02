@@ -240,6 +240,18 @@ class TestFastapi:
 
         assert missing == ["/api/forgot", "/api/ws", "/outer/inner/deep"]
 
+    def test_an_entry_with_no_path_is_reported_not_skipped(self):
+        from fastapi import FastAPI
+        from starlette.routing import Host
+
+        from authkit.fastapi import unguarded_routes
+
+        app = FastAPI()
+        app.router.routes.append(Host("admin.example.com", app=FastAPI()))
+
+        assert unguarded_routes(app, public=self.DOCS) == ["<Host>"]
+        assert unguarded_routes(app, public={*self.DOCS, "<Host>"}) == []
+
     def test_routes_without_dependencies_must_be_listed_as_public(self):
         from fastapi import FastAPI
         from fastapi.staticfiles import StaticFiles

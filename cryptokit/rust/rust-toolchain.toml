@@ -1,0 +1,4 @@
+# Run Cargo from this directory so rustup applies the conformance toolchain pin.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

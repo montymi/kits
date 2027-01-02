@@ -107,19 +107,20 @@ def _guarded(dependant: Any) -> bool:
 def _flatten(routes: Iterable[Any]) -> Iterable[Any]:
     """Every route an app serves, with routers added by ``include_router`` opened up.
 
-    Newer FastAPI keeps an included router as one entry whose routes, with their prefix and
-    the router's own dependencies applied, come from ``effective_candidates()``. Skipping
-    those entries would make every included route look checked when none were.
+    Newer FastAPI keeps an included router as one entry. ``iter_route_contexts``, which FastAPI's
+    own OpenAPI page is built from, opens it into routes with their prefix and the router's
+    dependencies applied. Older FastAPI copies the routes onto the app, so there is nothing to open.
     """
-    for route in routes:
-        candidates = getattr(route, "effective_candidates", None)
-        if callable(candidates):
-            yield from _flatten(candidates())
-        elif getattr(route, "starlette_route", None) is not None:
-            # A resolved WebSocket route keeps its full path and merged dependencies here.
-            yield route.starlette_route
-        else:
-            yield route
+    from fastapi import routing
+
+    contexts = getattr(routing, "iter_route_contexts", None)
+    if contexts is None:
+        yield from routes
+        return
+    for route in contexts(list(routes)):
+        # Before 0.168 a WebSocket route kept its full path and merged dependencies only here.
+        inner = getattr(route, "starlette_route", None)
+        yield route if inner is None else inner
 
 
 def unguarded_routes(app: Any, public: Iterable[str]) -> list[str]:
@@ -127,13 +128,17 @@ def unguarded_routes(app: Any, public: Iterable[str]) -> list[str]:
 
     For each app's test suite: ``assert unguarded_routes(app, PUBLIC) == []``. Routes without
     FastAPI dependencies (plain Starlette routes, mounts such as static files, the docs) are
-    reported too, so list the ones that are meant to be public.
+    reported too, so list the ones that are meant to be public. An entry with no path is reported
+    by its type, such as ``<Host>``.
     """
     allowed = set(public)
     missing = set()
     for route in _flatten(app.routes):
         path = getattr(route, "path", None)
-        if path is None or path in allowed:
+        if path is None:
+            # Reported, not skipped: an entry this can't read must never pass as checked.
+            path = f"<{type(getattr(route, 'original_route', route)).__name__}>"
+        if path in allowed:
             continue
         dependant = getattr(route, "dependant", None)
         if dependant is None or not _guarded(dependant):

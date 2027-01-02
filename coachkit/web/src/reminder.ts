@@ -6,6 +6,8 @@
  *
  * @module coachkit/reminder
  */
+import { t } from '@montymi/designkit';
+
 import { localTimeZone } from './api';
 import { coachHost, words } from './host';
 
@@ -25,12 +27,15 @@ export interface ReminderView {
 
 /** Why a reminder cannot be turned on in this browser, in words, or null when it can. */
 export function unsupportedReason(): string | null {
-  if (typeof window === 'undefined') return 'Reminders need a browser.';
+  if (typeof window === 'undefined') return t('Reminders need a browser.');
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     return ios
-      ? `On an iPhone, add ${words().app} to your Home Screen first (Share, then Add to Home Screen), and turn the reminder on from there.`
-      : 'This browser cannot show reminders.';
+      ? t(
+          'On an iPhone, add {app} to your Home Screen first (Share, then Add to Home Screen), and turn the reminder on from there.',
+          { app: words().app },
+        )
+      : t('This browser cannot show reminders.');
   }
   return null;
 }
@@ -65,7 +70,9 @@ export async function saveReminder(
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
     throw new Error(
-      `Notifications are off for ${words().app}. Allow them in the browser to get a reminder.`,
+      t('Notifications are off for {app}. Allow them in the browser to get a reminder.', {
+        app: words().app,
+      }),
     );
   }
   const registration = await navigator.serviceWorker.ready;

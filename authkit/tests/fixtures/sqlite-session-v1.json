@@ -1,0 +1,29 @@
+{
+  "format": "authkit-sqlite-sessions-v1",
+  "source": {
+    "repository": "montymi/mnemosyne",
+    "commit": "0ccb650bfb82ae291ae81fd2bac9feb700490d8c",
+    "path": "browser_sessions.py",
+    "git_blob": "7efe66fb534c65e62d59123928233bc554ec3f25"
+  },
+  "config": {
+    "app": "observation",
+    "issuer": "https://auth.fixture.test",
+    "client_id": "observation-browser-fixture",
+    "project_id": "observation-project-fixture",
+    "org_id": "fixture-org",
+    "state_secret_hex": "666978747572652d6f6e6c792d73657373696f6e2d7365637265742d3030303031"
+  },
+  "handle": "6eA6LTdTewJLV8q9_IeztXfV7DyR_aL4qOZvKEhWQXA",
+  "refresh_token": "fixture-refresh-credential",
+  "schema": "CREATE TABLE browser_sessions (\n                digest TEXT PRIMARY KEY, subject TEXT NOT NULL, sid TEXT,\n                credential BLOB NOT NULL, checked REAL NOT NULL, expires REAL NOT NULL,\n                renewing REAL NOT NULL DEFAULT 0)",
+  "row": {
+    "digest": "5c8e54a027c093daf5b54d2419cad44b49baba59a4e59357079f66e2608878cd",
+    "subject": "fixture-subject",
+    "sid": "fixture-login-sid",
+    "credential": "gAAAAABrKFvTUHA1EEA47VrUmB5PhKobQ1RTi9GZXQVJ_7mknQ5l6ELHS2stmjL7kiTlw0NHWw1uHapsQJaj4-Xt3JqZYT-FDZc3byfATHg3FPBU5JyZQsY=",
+    "checked": 2000000000.0,
+    "expires": 2000028800.0,
+    "renewing": 0.0
+  }
+}

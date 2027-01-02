@@ -9,6 +9,10 @@ name: release
 # right after (the `verify` job), including its attestation. A failed gate means no approval request.
 # Break-glass: set the repository variable SKIP_TEMPLATE_GATE to true for one release; the release
 # notes then say the gate was skipped. Unset it afterwards.
+# CryptoKit and AuthKit also pass mandatory locked, packaged proof conformance.
+# It covers CryptoKit even though the reference app does not install that kit,
+# and is independent of SKIP_TEMPLATE_GATE. Published wheel bytes are checked
+# against the prepublication evidence and run through the same gate again.
 on:
   push:
     tags: ["*-v*"]
@@ -18,8 +22,8 @@ permissions:
 jobs:
   build:
     if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     outputs:
       kit: ${{ steps.tag.outputs.kit }}
       version: ${{ steps.tag.outputs.version }}
@@ -32,7 +36,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.13.18"
       # next-template pins Node 24; the consumer check runs it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -49,16 +53,50 @@ jobs:
           [ -f "$kit/pyproject.toml" ] && echo "python=true" >> "$GITHUB_OUTPUT" || echo "python=false" >> "$GITHUB_OUTPUT"
           { [ -f "$kit/package.json" ] || [ -f "$kit/web/package.json" ]; } && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
       - run: python -m pip install ruff
+        if: steps.tag.outputs.kit != 'cryptokit'
       - name: Test
+        if: steps.tag.outputs.kit != 'cryptokit'
         env:
           KIT: ${{ steps.tag.outputs.kit }}
         run: scripts/kit.sh test "$KIT"
       - name: Build
+        if: steps.tag.outputs.kit != 'cryptokit'
+        env:
+          KIT: ${{ steps.tag.outputs.kit }}
+        run: scripts/kit.sh build "$KIT" dist
+      - name: Existing SQLite sessions through the exact AuthKit candidate
+        if: steps.tag.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh dist "$RUNNER_TEMP/authkit-sqlite-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.tag.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-candidate
+          path: ${{ runner.temp }}/authkit-sqlite-candidate/evidence/
+          if-no-files-found: error
+      - name: ObservationKit installed-wheel framework conformance
+        if: steps.tag.outputs.kit == 'observationkit'
+        run: bash observationkit/ci/conformance.sh dist "$RUNNER_TEMP/observationkit-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.tag.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-candidate
+          path: ${{ runner.temp }}/observationkit-candidate/
+          if-no-files-found: error
+      - name: Locked conformance of the exact candidate wheels
+        if: steps.tag.outputs.kit == 'cryptokit' || steps.tag.outputs.kit == 'authkit'
         env:
           KIT: ${{ steps.tag.outputs.kit }}
         run: |
-          scripts/kit.sh build "$KIT" dist
-          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+          if [ "$KIT" = cryptokit ]; then
+            bash cryptokit/ci/conformance.sh py313 "$RUNNER_TEMP/proof-conformance"
+            mkdir -p dist
+            cp "$RUNNER_TEMP/proof-conformance/dist/"montymi_cryptokit-*.whl \
+              "$RUNNER_TEMP/proof-conformance/dist/"montymi_cryptokit-*.tar.gz dist/
+          else
+            bash cryptokit/ci/conformance.sh py313 "$RUNNER_TEMP/proof-conformance" dist
+          fi
+      - name: Record exact release artifact hashes
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - id: gate
         name: The reference app, against what was just built (before anyone approves it)
         env:
@@ -76,8 +114,59 @@ jobs:
         with:
           name: dist
           path: dist/
-  release:
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.tag.outputs.kit == 'cryptokit' || steps.tag.outputs.kit == 'authkit'
+        with:
+          name: proof-conformance
+          path: ${{ runner.temp }}/proof-conformance/evidence/
+          if-no-files-found: error
+          retention-days: 30
+  proof-floor:
     needs: build
+    if: needs.build.outputs.kit == 'cryptokit' || needs.build.outputs.kit == 'authkit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: proof-conformance
+          path: ${{ runner.temp }}/proof-conformance-before/
+      - name: The same exact wheel pair at the supported Python floor
+        run: |
+          python scripts/proof_release.py check --dist "$RUNNER_TEMP/proof-conformance-before"
+          bash cryptokit/ci/conformance.sh py311 "$RUNNER_TEMP/proof-floor" \
+            "$RUNNER_TEMP/proof-conformance-before"
+      - name: The same AuthKit session wheel at the supported Python floor
+        if: needs.build.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh "$RUNNER_TEMP/proof-conformance-before" "$RUNNER_TEMP/authkit-sqlite-floor"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-py311
+          path: ${{ runner.temp }}/authkit-sqlite-floor/evidence/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-conformance-py311
+          path: ${{ runner.temp }}/proof-floor/evidence/
+          if-no-files-found: error
+          retention-days: 30
+  release:
+    needs: [build, proof-floor]
+    # The proof floor is required for these two kits. Its intentional skip for
+    # another kit must preserve that kit's existing protected release path.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.proof-floor.result == 'success' ||
+       (needs.proof-floor.result == 'skipped' &&
+        needs.build.outputs.kit != 'cryptokit' && needs.build.outputs.kit != 'authkit'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
@@ -106,14 +195,84 @@ jobs:
           The reference app was NOT run against this release (SKIP_TEMPLATE_GATE)."
           fi
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "$notes"
+  # The same files, in the private registry the apps install from (Google Artifact Registry,
+  # project montymi-kits). It runs after the GitHub release, under the same approval. There is no
+  # stored secret: GitHub's identity token is exchanged for a short-lived one that can only write
+  # to the two kits repositories, and only from this repository's `release` environment.
+  # It cannot stop a release that is already out, so a failure here is an alarm: rerun this job.
+  registry:
+    needs: [build, release]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PYTHON_REGISTRY: https://us-east4-python.pkg.dev/montymi-kits/kits-python/
+      NPM_REGISTRY: us-east4-npm.pkg.dev/montymi-kits/kits-npm/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          token_format: access_token
+          workload_identity_provider: projects/789070527660/locations/global/workloadIdentityPools/github/providers/kits-repo
+          service_account: kits-publisher@montymi-kits.iam.gserviceaccount.com
+      - name: Publish the wheel and sdist
+        if: needs.build.outputs.python == 'true'
+        env:
+          TWINE_USERNAME: oauth2accesstoken
+          TWINE_PASSWORD: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python -m pip install twine==7.0.0
+          twine upload --non-interactive --repository-url "$PYTHON_REGISTRY" dist/*.whl dist/*.tar.gz
+      - name: Publish the npm tarball
+        if: needs.build.outputs.web == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          npmrc="$RUNNER_TEMP/npmrc"
+          printf '//%s:_authToken=%s\n' "$NPM_REGISTRY" "$TOKEN" > "$npmrc"
+          for tarball in dist/*.tgz; do
+            npm publish "$PWD/$tarball" --userconfig "$npmrc" --registry "https://$NPM_REGISTRY" --ignore-scripts
+          done
+          rm -f "$npmrc"
+      - name: The registry serves the bytes that were approved
+        if: needs.build.outputs.python == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          KIT: ${{ needs.build.outputs.kit }}
+        run: |
+          listing="$(curl -fsS -H "Authorization: Bearer $TOKEN" "${PYTHON_REGISTRY}simple/montymi-$KIT/")"
+          for file in dist/*.whl dist/*.tar.gz; do
+            hash="$(sha256sum "$file" | cut -d' ' -f1)"
+            grep -q "$(basename "$file")#sha256=$hash" <<<"$listing" \
+              || { echo "::error::$(basename "$file") in the registry does not match the release"; exit 1; }
+          done
   # What was published, as an app would get it: the release's own wheel or tarball, its hash against
   # SHA256SUMS, its attestation, and the reference app on top. It cannot stop a release that is
   # already out, so a failure here is an alarm: fix forward, or raise the floor and say why.
   verify:
     needs: [build, release]
-    if: needs.build.outputs.python == 'true' || needs.build.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # An intentionally skipped proof-floor must not suppress verification of
+    # another kit after its build and protected publication both succeeded.
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.release.result == 'success' &&
+      (needs.build.outputs.python == 'true' || needs.build.outputs.web == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -122,7 +281,82 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.13.18"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build.outputs.kit == 'cryptokit' || needs.build.outputs.kit == 'authkit'
+        with:
+          name: proof-conformance
+          path: ${{ runner.temp }}/proof-conformance-before/
+      - name: Verify published hashes, attestations, and the exact tested wheel
+        if: needs.build.outputs.kit == 'cryptokit' || needs.build.outputs.kit == 'authkit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: ${{ needs.build.outputs.kit }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release download "$KIT-v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/published-proof-kit"
+          python scripts/proof_release.py published --kit "$KIT" \
+            --dist "$RUNNER_TEMP/published-proof-kit" \
+            --evidence "$RUNNER_TEMP/proof-conformance-before" \
+            --output "$RUNNER_TEMP/published-proof-pair"
+          shopt -s nullglob
+          for artifact in "$RUNNER_TEMP/published-proof-kit/"*.whl \
+            "$RUNNER_TEMP/published-proof-kit/"*.tar.gz "$RUNNER_TEMP/published-proof-kit/"*.tgz; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
+          done
+          bash cryptokit/ci/conformance.sh py313 "$RUNNER_TEMP/published-conformance" \
+            "$RUNNER_TEMP/published-proof-pair"
+      - name: Existing SQLite sessions through the published AuthKit wheel
+        if: needs.build.outputs.kit == 'authkit'
+        run: bash authkit/ci/sqlite_sessions.sh "$RUNNER_TEMP/published-proof-kit" "$RUNNER_TEMP/authkit-sqlite-published"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'authkit'
+        with:
+          name: authkit-sqlite-published
+          path: ${{ runner.temp }}/authkit-sqlite-published/evidence/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.build.outputs.kit == 'cryptokit' || needs.build.outputs.kit == 'authkit'
+        with:
+          name: proof-conformance-published
+          path: ${{ runner.temp }}/published-conformance/evidence/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.build.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-candidate
+          path: ${{ runner.temp }}/observationkit-before/
+      - name: Verify and exercise the published ObservationKit wheel
+        if: needs.build.outputs.kit == 'observationkit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          published="$RUNNER_TEMP/observationkit-published"
+          gh release download "observationkit-v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$published"
+          (cd "$published" && sha256sum -c SHA256SUMS)
+          python - "$published" "$RUNNER_TEMP/observationkit-before/install.json" <<'PYVERIFY'
+          import hashlib, json, sys
+          from pathlib import Path
+          wheels = list(Path(sys.argv[1]).glob("montymi_observationkit-*.whl"))
+          if len(wheels) != 1:
+              raise RuntimeError("Expected exactly one published ObservationKit wheel")
+          before = json.loads(Path(sys.argv[2]).read_text())
+          if hashlib.sha256(wheels[0].read_bytes()).hexdigest() != before["wheel_sha256"]:
+              raise RuntimeError("Published wheel differs from the tested candidate")
+          PYVERIFY
+          for artifact in "$published/"*.whl "$published/"*.tar.gz; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
+          done
+          bash observationkit/ci/conformance.sh "$published" "$RUNNER_TEMP/observationkit-verified"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.build.outputs.kit == 'observationkit'
+        with:
+          name: observationkit-published
+          path: ${{ runner.temp }}/observationkit-verified/
+          if-no-files-found: error
       - name: The published files, in the reference app
         env:
           GH_TOKEN: ${{ github.token }}

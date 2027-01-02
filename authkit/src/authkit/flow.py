@@ -27,6 +27,7 @@ from authkit import signed, zitadel
 from authkit.config import AppConfig
 from authkit.errors import NotPermitted, SignInFailed
 from authkit.roles import PLAYER, has_role, parse_roles
+from authkit.seal import SEAL_CLAIM, parse_seal
 from authkit.tokens import KeySource, jwks_keys, verify_id_token, verify_logout_token
 
 logger = logging.getLogger("authkit")
@@ -60,6 +61,9 @@ class Identity:
     #: The player's Google ``sub``, only when ``AppConfig.google_sub`` asked for it: the key
     #: an app's accounts had before Charon. Read from the already verified ID token.
     google_sub: str | None = None
+    #: The seal the member drew on Styx, ``{"form", "colour", "mark"}``: what designkit's
+    #: ``ProfileSeal`` takes. ``None`` when they have none, or it is not one Styx offers.
+    seal: dict[str, str] | None = None
 
     def has_role(self, role: str) -> bool:
         return has_role(self.roles, role)
@@ -146,9 +150,14 @@ def _token_request(cfg: AppConfig, form: dict[str, str], http: httpx.Client | No
             headers={"Accept": "application/json"},
         )
     except httpx.HTTPError as exc:
+        # Logs the transport error, which names the endpoint; the form and its secret are not in it.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning("authkit_token_endpoint_unreachable app=%s error=%s", cfg.app, exc)
         raise SignInFailed("token endpoint unreachable") from exc
     if response.status_code != 200:
+        # Logs what the provider answered, cut to 300 characters: expected to be an OAuth error,
+        # which holds no token or secret, though nothing here checks that.
+        # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning(
             "authkit_token_endpoint_refused app=%s status=%s body=%s",
             cfg.app,
@@ -184,6 +193,7 @@ def _identity(cfg: AppConfig, claims: dict, body: dict, fallback_refresh: str | 
         google_sub=zitadel.metadata_value(claims, zitadel.GOOGLE_SUB_KEY)
         if cfg.google_sub
         else None,
+        seal=parse_seal(claims.get(SEAL_CLAIM)),
     )
 
 

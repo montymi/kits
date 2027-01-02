@@ -66,9 +66,10 @@ build_frontend() {
     case "$mode" in
       source) npm install --no-save --install-links --no-audit --no-fund --silent \
                 "$root/designkit" "$root/coachkit/web" ;;
-      *) for tgz in "$dist"/montymi-designkit-*.tgz "$dist"/montymi-coachkit-*.tgz; do
-           [ -f "$tgz" ] && npm install --no-save --no-audit --no-fund --silent "$tgz"
-         done ;;
+      # Together: a candidate coachkit may need the candidate designkit beside it.
+      *) shopt -s nullglob
+         local tarballs=("$dist"/montymi-designkit-*.tgz "$dist"/montymi-coachkit-*.tgz)
+         [ ${#tarballs[@]} -eq 0 ] || npm install --no-save --no-audit --no-fund --silent "${tarballs[@]}" ;;
     esac
     npm run build --silent
     npm test --silent

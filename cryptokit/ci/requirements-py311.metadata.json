@@ -1,0 +1,40 @@
+{
+  "generated_from_commit": "0fc76c07153a60ba9c73315b08f038c75bba4cbe",
+  "implementation": "CPython",
+  "inputs": [
+    {
+      "path": "cryptokit/ci/requirements-py311.in",
+      "sha256": "ad80dbdce8773b1f9dd26448303e3a20fbd572a933317363d47fb1666775a2f1"
+    },
+    {
+      "path": "authkit/pyproject.toml",
+      "sha256": "e4e3802206222c3ffe961c0642d4bb9d5358114d3b4aedd07d7067bb28b4ceb7"
+    },
+    {
+      "path": "cryptokit/pyproject.toml",
+      "sha256": "98b99e7b53eaa522f8a7b0a1933fd81a4957bb274ed71f0eea292490eec8ce2d"
+    },
+    {
+      "path": "cryptokit/ci/requirements-build.in",
+      "sha256": "c76356cd50c28649a78af6a1a534cfbec793314c8fcbfef5e0bb54fa5909279e"
+    },
+    {
+      "path": "cryptokit/ci/generate-python-locks.py",
+      "sha256": "192800cfe8b99e2465c78e66a08229d641a670510a2e5686a92589cf2e716914"
+    }
+  ],
+  "output": {
+    "filename": "requirements-py311.txt",
+    "sha256": "a91d19a356912e92cae2901e67c63f9f3412803871b30758923c4d57c5ce8d4c"
+  },
+  "python": "3.11.18",
+  "resolver": {
+    "name": "uv",
+    "version": "0.13.15"
+  },
+  "schema": "cryptokit.python-lock-generation/1",
+  "target": {
+    "platform": "x86_64-manylinux_2_39",
+    "python_minor": "3.11"
+  }
+}

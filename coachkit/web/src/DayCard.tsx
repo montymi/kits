@@ -6,12 +6,12 @@
  */
 import { useState, type ReactNode } from "react";
 
-import { ChipGroup } from "@montymi/designkit";
+import { ChipGroup, locale, t, tn } from "@montymi/designkit";
 import type { CoachBlock, CoachDay } from "./api";
 import { words } from "./host";
 
 const WEEKDAY = (iso: string): string =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, {
+  new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), {
     weekday: "narrow",
   });
 
@@ -23,11 +23,18 @@ const WEEKDAY = (iso: string): string =>
 function weekLine(day: CoachDay): string {
   const days = day.week.filter((entry) => entry.met).length;
   const today = day.met
-    ? `today’s ${day.goal} done`
-    : `${Math.min(day.done, day.goal)} of ${day.goal} today`;
+    ? t("today’s {goal} done", { goal: day.goal })
+    : t("{done} of {goal} today", {
+        done: Math.min(day.done, day.goal),
+        goal: day.goal,
+      });
   // A week with nothing in it yet starts from today, not from a zero.
   if (days === 0) return today.charAt(0).toUpperCase() + today.slice(1);
-  return `${days} of ${day.week.length} days this week · ${today}`;
+  return t("{days} of {all} days this week · {today}", {
+    days,
+    all: day.week.length,
+    today,
+  });
 }
 
 /** The daily goal, chosen by the player: kept with the coach's settings, out of the plan. */
@@ -41,9 +48,9 @@ export function DailyGoalSetting({
   const [saving, setSaving] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <p>Daily goal. A step is {words().step}</p>
+      <p>{t("Daily goal. A step is {step}", { step: words().step })}</p>
       <ChipGroup
-        label="Steps a day"
+        label={t("Steps a day")}
         value={day.goal}
         onChange={(goal) => {
           if (goal === undefined || goal === day.goal || saving) return;
@@ -52,7 +59,7 @@ export function DailyGoalSetting({
         }}
         options={day.goals.map((goal) => ({
           value: goal,
-          label: `${goal} a day`,
+          label: t("{goal} a day", { goal }),
         }))}
       />
     </div>
@@ -86,7 +93,7 @@ export function PlanItem({
       </span>
       <div className="flex min-w-0 grow flex-col">
         <span className={`text-sm ${done ? "text-ink-soft" : "text-ink"}`}>
-          {done && <span className="sr-only">Done: </span>}
+          {done && <span className="sr-only">{t("Done:")} </span>}
           {title}
         </span>
         {detail && <span className="text-xs text-muted">{detail}</span>}
@@ -116,14 +123,14 @@ export function DayCard({
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 id="today-plan" className="section-title">
-          {day?.met ? "Done for today" : "Today’s plan"}
+          {day?.met ? t("Done for today") : t("Today’s plan")}
         </h2>
         {day && <p className="text-sm text-ink-soft">{weekLine(day)}</p>}
       </div>
 
       {day && (
         <ol
-          aria-label="This week"
+          aria-label={t("This week")}
           className="grid grid-cols-7 gap-1 text-center"
         >
           {day.week.map((entry) => {
@@ -139,7 +146,7 @@ export function DayCard({
                   {WEEKDAY(entry.date)}
                 </span>
                 <span
-                  aria-label={`${entry.date}: ${entry.met ? "goal met" : `${entry.done} steps`}`}
+                  aria-label={`${entry.date}: ${entry.met ? t("goal met") : tn(entry.done, "{count} step", "{count} steps")}`}
                   className={`h-2.5 w-2.5 rounded-full ${
                     entry.met
                       ? "bg-good"
@@ -156,7 +163,7 @@ export function DayCard({
 
       {children && (
         <ul
-          aria-label="To do today"
+          aria-label={t("To do today")}
           className="flex flex-col divide-y divide-line border-y border-line"
         >
           {children}
@@ -195,7 +202,10 @@ export function PreseasonPath({
   return (
     <div className="flex flex-col gap-2">
       <ol
-        aria-label={`The preseason, day by day: goal met on ${done} of ${days.length} days`}
+        aria-label={t(
+          "The preseason, day by day: goal met on {done} of {all} days",
+          { done, all: days.length },
+        )}
         className="flex flex-wrap items-center gap-1.5"
       >
         {days.map((day) => (

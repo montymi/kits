@@ -37,7 +37,7 @@ describe('the design kit', () => {
   it('is built on React alone', () => {
     const bad = Object.entries(sources).flatMap(([path, source]) =>
       imports(source)
-        .filter((spec) => spec !== 'react' && !spec.startsWith('./'))
+        .filter((spec) => spec !== 'react' && !spec.startsWith('./') && spec !== '../element/profile-seal.js')
         .map((spec) => `${path}: ${spec}`),
     );
     expect(bad).toEqual([]);
