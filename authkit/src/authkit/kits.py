@@ -30,9 +30,16 @@ def installed() -> dict[str, str]:
     return dict(sorted(found.items()))
 
 
-def document() -> dict[str, object]:
+def document(*, runtime=None) -> dict[str, object]:
     """The body of kits.json (format 1)."""
-    return {"montymi": 1, "kits": installed()}
+    result: dict[str, object] = {"montymi": 1, "kits": installed()}
+    if runtime is not None:
+        from authkit.evidence import RuntimeReport
+
+        if not isinstance(runtime, RuntimeReport):
+            raise ValueError("expected a non-secret RuntimeReport")
+        result["runtime"] = runtime.document()
+    return result
 
 
 def _router():
