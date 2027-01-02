@@ -87,8 +87,8 @@ app signs people in on its next try, with no redeploy.
 |---|---|
 | `GET /api/auth/start` | `start_login(cfg, return_to)`; set `cookie` as an HttpOnly, SameSite=Lax login cookie (10 min); redirect to `url`. |
 | `GET /api/auth/callback` | `finish_login(cfg, cookie=…, code=…, state=…, error=…)`; on success start the app's own session holding `identity.subject`, `roles`, `session_id`, `refresh_token`; on `SignInFailed` (incl. `NotPermitted`) clear the cookie and redirect to the failure page. |
-| every request | if the session is older than `RENEW_AFTER_S`, `renew(cfg, identity)`; on `SignInFailed` end the session. |
-| MCP connector token refresh | `confirm_access(cfg, subject, stored_refresh_token)`; store the rotated `refresh_token` it returns (one renewal per person at a time); on `SignInFailed` revoke the connector's tokens. |
+| every request | if the session is older than `RENEW_AFTER_S`, `renew(cfg, identity)`; before a write, always. On `Unavailable` answer 503 and keep the session; on any other `SignInFailed` end it. |
+| MCP connector token refresh | `confirm_access(cfg, subject, stored_refresh_token)`; store the rotated `refresh_token` it returns (one renewal per person at a time); on `Unavailable` refuse this refresh and keep the tokens; on any other `SignInFailed` revoke the connector's tokens. |
 | `POST /api/auth/backchannel-logout` | `logout_notice(cfg, form["logout_token"])`; end sessions matching `session_id` (or all of `subject`); 200. `SignInFailed` → 400. |
 
 ### The five routes, written once (`authkit.sessions`)
@@ -137,6 +137,28 @@ or `None` if the handle is no longer valid. A renewal with no valid seal retains
 one for that handle; a newly signed-in handle starts with only its own verified claim.
 The additive `browser_session_seals` table leaves the original seven-column table intact.
 Existing sessions without a seal acquire it at their next successful provider renewal.
+
+### Upgrading to 0.8.0
+
+`BrowserSessions` asks the auth service for the person's roles before **every** write (any method
+but `GET`, `HEAD` and `OPTIONS`), so a removed role stops the next write. It used to rely on roles
+up to 60 seconds old. Reads are unchanged: 15 minutes, `role_age_s` if shorter, 60 seconds for
+roles above player. No setting, store or schema changes. What to expect:
+
+- **A write takes one more call to the auth service.** Requests from one session are checked one at
+  a time, and those that wait share a check that began after they arrived.
+- **A write is refused with a 503 while the auth service doesn't answer.** The session is kept, and
+  so it is when a read is due a check. Both used to end the session. Show the person that nothing
+  was changed and let them try again. `signed_in` raises this `HTTPException` too, `/me` included.
+- **`renew` and `confirm_access` raise `Unavailable` when there was no answer.** It is a
+  `SignInFailed`, so code that only knows that one still fails closed. Catch it first to keep a
+  session or a connector's tokens through an outage.
+- **Workers still need one shared store.** A worker refused because another one just used the
+  refresh token takes the new token from the store and asks again.
+
+`authkit.sqlite_sessions` is unchanged: it is not told whether a request writes, and keeps its
+60-second check. An app with its own session code is unchanged too. The web package shares the
+release version; it is unchanged.
 
 ### Upgrading to 0.7.0
 

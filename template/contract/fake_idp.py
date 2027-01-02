@@ -42,6 +42,8 @@ class FakeIdp:
         self.session_id = "session-1"
         self.deny = False  # the next authorize answers access_denied
         self.codes: dict[str, dict] = {}
+        # Whose each unused refresh token is: (subject, session id). Each works once.
+        self.refresh_tokens: dict[str, tuple[str, str]] = {}
         self.requests: list[dict] = []  # what each endpoint was asked, for assertions
         self._server: ThreadingHTTPServer | None = None
         self.issuer = ""
@@ -150,9 +152,10 @@ class FakeIdp:
     def token(self, form: dict) -> tuple[int, dict]:
         self.requests.append({"endpoint": "token", **form})
         if form.get("grant_type") == "refresh_token":
-            if form.get("refresh_token") != "refresh-1":
+            whose = self.refresh_tokens.pop(form.get("refresh_token", ""), None)
+            if whose is None:
                 return 400, {"error": "invalid_grant"}
-            return 200, self._tokens(nonce=None)
+            return 200, self._tokens(*whose, nonce=None)
         found = self.codes.pop(form.get("code", ""), None)
         if found is None:
             return 400, {"error": "invalid_grant"}
@@ -167,7 +170,7 @@ class FakeIdp:
                 "error": "invalid_grant",
                 "error_description": "redirect_uri mismatch",
             }
-        return 200, self._tokens(nonce=found["nonce"])
+        return 200, self._tokens(self.subject, self.session_id, nonce=found["nonce"])
 
     # -- tokens ------------------------------------------------------------------------
 
@@ -177,21 +180,23 @@ class FakeIdp:
         # nosemgrep: opengrep-rules.python.jwt.security.audit.jwt-python-exposed-data
         return jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": KID})
 
-    def _tokens(self, *, nonce: str | None) -> dict:
+    def _tokens(self, subject: str, session_id: str, *, nonce: str | None) -> dict:
         now = int(time.time())
+        refresh = f"refresh-{secrets.token_urlsafe(8)}"
+        self.refresh_tokens[refresh] = (subject, session_id)
         return {
             "access_token": "opaque-access-token",
             "token_type": "Bearer",
-            "refresh_token": "refresh-1",
+            "refresh_token": refresh,
             "id_token": self._sign(
                 {
                     "iss": self.issuer,
                     "aud": [CLIENT_ID, PROJECT],
                     "azp": CLIENT_ID,
-                    "sub": self.subject,
+                    "sub": subject,
                     "iat": now,
                     "exp": now + 600,
-                    "sid": self.session_id,
+                    "sid": session_id,
                     "nonce": nonce,
                     ROLES_CLAIM: self.roles,
                     "urn:zitadel:iam:user:resourceowner:id": "org-players",

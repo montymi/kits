@@ -17,6 +17,7 @@ from authkit import (
     Identity,
     NotPermitted,
     SignInFailed,
+    Unavailable,
     finish_login,
     logout_notice,
     renew,
@@ -359,6 +360,44 @@ class TestRenew:
 
         with pytest.raises(SignInFailed):
             renew(cfg, identity, http=idp.http, keys=idp.keys)
+
+    @pytest.mark.parametrize(
+        ("status", "error"),
+        [
+            (None, None),
+            (503, "unavailable"),
+            (500, "invalid_grant"),
+            (400, "server_error"),
+            (400, "temporarily_unavailable"),
+            (401, "invalid_client"),
+            (404, None),
+        ],
+    )
+    def test_no_answer_about_the_person_is_not_a_refusal(self, cfg, idp, status, error):
+        identity = self._signed_in(cfg, idp)
+        idp.down, idp.status, idp.error = status is None, status, error
+
+        with pytest.raises(Unavailable):
+            renew(cfg, identity, http=idp.http, keys=idp.keys)
+
+    @pytest.mark.parametrize("status", [400, 403])
+    def test_a_refusal_is_not_an_outage(self, cfg, idp, status):
+        identity = self._signed_in(cfg, idp)
+        idp.status = status
+
+        with pytest.raises(SignInFailed) as refused:
+            renew(cfg, identity, http=idp.http, keys=idp.keys)
+        assert not isinstance(refused.value, Unavailable)
+
+    def test_unreachable_signing_keys_are_an_outage(self, cfg, idp):
+        identity = self._signed_in(cfg, idp)
+
+        class Down:
+            def key_for(self, _token):
+                raise jwt.PyJWKClientConnectionError("down")
+
+        with pytest.raises(Unavailable):
+            renew(cfg, identity, http=idp.http, keys=Down())
 
     def test_a_refresh_without_an_id_token_fails_closed(self, cfg, idp):
         identity = self._signed_in(cfg, idp)

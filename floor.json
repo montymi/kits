@@ -2,8 +2,8 @@
   "montymi": 1,
   "kits": {
     "authkit": {
-      "floor": "0.4.1",
-      "why": "Python AuthKit checks registration before cached browser access, bounds role freshness and validates gateway clients and organization claims"
+      "floor": "0.8.0",
+      "why": "Python AuthKit checks registration before cached browser access, confirms roles before every browser write, bounds role freshness for reads and validates gateway clients and organization claims"
     }
   }
 }

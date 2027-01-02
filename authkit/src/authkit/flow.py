@@ -25,7 +25,7 @@ import httpx
 
 from authkit import signed, zitadel
 from authkit.config import AppConfig
-from authkit.errors import NotPermitted, SignInFailed
+from authkit.errors import NotPermitted, SignInFailed, Unavailable
 from authkit.roles import PLAYER, has_role, parse_roles
 from authkit.seal import SEAL_CLAIM, parse_seal
 from authkit.tokens import KeySource, jwks_keys, verify_id_token, verify_logout_token
@@ -34,6 +34,7 @@ logger = logging.getLogger("authkit")
 
 LOGIN_TTL_S = 10 * 60
 RENEW_AFTER_S = 15 * 60
+_NOT_ABOUT_THE_PERSON = {"server_error", "temporarily_unavailable", "invalid_client"}
 _LOGIN_PURPOSE = "authkit-login"
 _TOKEN_TIMEOUT_S = 10.0
 
@@ -133,6 +134,19 @@ def start_login(cfg: AppConfig, return_to: str | None = None) -> LoginStart:
     return LoginStart(url=f"{cfg.provider.authorization_endpoint}?{query}", cookie=cookie)
 
 
+def _refuses(response: httpx.Response) -> bool:
+    """Whether a failed answer is about this person's grant: an OAuth error that is neither the
+    service's own failure nor about this app's registration. A proxy's error page is neither."""
+    if not 400 <= response.status_code < 500:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    return isinstance(error, str) and error not in _NOT_ABOUT_THE_PERSON
+
+
 def _token_request(cfg: AppConfig, form: dict[str, str], http: httpx.Client | None) -> dict:
     auth = None
     if cfg.token_auth == "basic":  # noqa: S105 -- a method name, not a secret
@@ -153,7 +167,7 @@ def _token_request(cfg: AppConfig, form: dict[str, str], http: httpx.Client | No
         # Logs the transport error, which names the endpoint; the form and its secret are not in it.
         # nosemgrep: opengrep-rules.python.lang.security.audit.logging.python-logger-credential-disclosure  # noqa: E501
         logger.warning("authkit_token_endpoint_unreachable app=%s error=%s", cfg.app, exc)
-        raise SignInFailed("token endpoint unreachable") from exc
+        raise Unavailable("token endpoint unreachable") from exc
     if response.status_code != 200:
         # Logs what the provider answered, cut to 300 characters: expected to be an OAuth error,
         # which holds no token or secret, though nothing here checks that.
@@ -164,11 +178,13 @@ def _token_request(cfg: AppConfig, form: dict[str, str], http: httpx.Client | No
             response.status_code,
             response.text[:300],
         )
-        raise SignInFailed("token endpoint refused")
+        if _refuses(response):
+            raise SignInFailed("token endpoint refused")
+        raise Unavailable("token endpoint failed")
     try:
         body = response.json()
     except ValueError as exc:
-        raise SignInFailed("token endpoint answered without JSON") from exc
+        raise Unavailable("token endpoint answered without JSON") from exc
     if not isinstance(body, dict) or not isinstance(body.get("id_token"), str):
         raise SignInFailed("no ID token")
     return body
@@ -255,6 +271,8 @@ def renew(
     Raises:
         NotPermitted: The role was removed (``kind == "removed"``); end the session and
             say so once.
+        Unavailable: No answer (also a SignInFailed). The session may be kept, but nothing that
+            needs a fresh answer may go ahead.
         SignInFailed: The refresh was refused or did not check out; end the session.
     """
     if not identity.refresh_token:
@@ -296,7 +314,8 @@ def confirm_access(
 
     Raises:
         NotPermitted: The role was removed; revoke the connector's tokens.
-        SignInFailed: The renewal failed; revoke the connector's tokens.
+        Unavailable: No answer (also a SignInFailed). Refuse this refresh and keep the tokens.
+        SignInFailed: The renewal was refused; revoke the connector's tokens.
     """
     return renew(cfg, Identity(subject, frozenset(), None, refresh_token), http=http, keys=keys)
 

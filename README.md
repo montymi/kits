@@ -43,7 +43,7 @@ and version, and keeps the same hash:
 ```
 --index-url https://pypi.org/simple/
 --extra-index-url https://us-east4-python.pkg.dev/montymi-kits/kits-python/simple/
-montymi-authkit==0.7.0 --hash=sha256:<from SHA256SUMS>
+montymi-authkit==0.8.0 --hash=sha256:<from SHA256SUMS>
 ```
 
 ```

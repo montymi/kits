@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from urllib.parse import parse_qs
 
@@ -37,6 +38,12 @@ class FakeIdp:
         self.nonce = None  # None: echo the nonce the sign-in sent
         self.extra = {}
         self.status = 200
+        self.error = "invalid_grant"  # the OAuth error of an answer other than 200
+        self.down = False  # True: no answer at all
+        self.single_use = False  # True: a refresh token works once, as Zitadel's do
+        self.spent = set()
+        self.before_answer = None  # called with the form once an answer is decided
+        self._lock = threading.Lock()
         self.give_id_token = True
         self.requests = []
         self.sent_nonce = None
@@ -64,11 +71,23 @@ class FakeIdp:
     def handler(self, request: httpx.Request) -> httpx.Response:
         form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
         self.requests.append({"form": form, "headers": dict(request.headers)})
+        if self.down:
+            raise httpx.ConnectTimeout("down", request=request)
         if self.status != 200:
-            return httpx.Response(self.status, json={"error": "invalid_grant"})
-        body = {"access_token": "at", "token_type": "Bearer", "refresh_token": "rt-2"}
+            return httpx.Response(self.status, json={"error": self.error})
+        fresh = "rt-2"
+        if self.single_use:
+            with self._lock:
+                used = form.get("refresh_token")
+                if used in self.spent:
+                    return httpx.Response(400, json={"error": "invalid_grant"})
+                self.spent.add(used)
+                fresh = f"rt-{len(self.spent) + 2}"
+        body = {"access_token": "at", "token_type": "Bearer", "refresh_token": fresh}
         if self.give_id_token:
             body["id_token"] = self.token(with_nonce=form.get("grant_type") != "refresh_token")
+        if self.before_answer:
+            self.before_answer(form)
         return httpx.Response(200, json=body)
 
     @property

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
@@ -298,28 +300,116 @@ def test_closed_registration_blocks_even_a_recent_session(client, idp, sessions)
     assert client.get("/api/auth/me").json()["signed_in"] is False
 
 
-def test_writes_recheck_at_sixty_seconds_even_with_recent_reads(sessions, store, idp, monkeypatch):
-    from types import SimpleNamespace
+@pytest.fixture
+def writer(sessions, idp):
+    """A signed-in browser on an app with a route that reads and writes."""
+    idp.single_use = True
+    client = _writer(sessions)
+    assert sign_in(client, idp).status_code == 303
+    return client
 
-    import authkit.sessions as module
 
+def _writer(sessions, cookies=None):
     app = FastAPI()
     app.include_router(sessions.router)
 
-    @app.api_route("/data", methods=["GET", "POST"])
-    def data(who: str = Depends(sessions.current)):
+    @app.api_route("/data", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    def data(who: str = Depends(sessions.current), again: str | None = Depends(sessions.optional)):
         return {"who": who}
 
-    client = TestClient(app, base_url="https://chess.test", follow_redirects=False)
-    sign_in(client, idp)
-    row = next(iter(store.rows.values()))
-    idp.roles = {}
-    clock = SimpleNamespace(now=row.renewed_at + 59)
-    monkeypatch.setattr(module, "time", SimpleNamespace(time=lambda: clock.now))
-    assert client.post("/data").status_code == 200
-    clock.now += 1
-    assert client.get("/data").status_code == 200
-    assert client.post("/data").status_code == 401
+    return TestClient(app, base_url="https://chess.test", follow_redirects=False, cookies=cookies)
+
+
+def _renewals(idp):
+    return [r for r in idp.requests if r["form"]["grant_type"] == "refresh_token"]
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_a_write_is_refused_as_soon_as_the_role_is_gone(writer, store, idp, method):
+    idp.roles = {}  # a moment after signing in
+    assert writer.get("/data").status_code == 200  # a read keeps its window
+    assert writer.request(method, "/data").status_code == 401
+    assert not store.rows
+
+
+def test_each_write_asks_once_and_a_read_does_not(writer, store, idp):
+    for asked in (1, 2, 3):
+        assert writer.post("/data").status_code == 200
+        assert writer.get("/data").status_code == 200
+        assert len(_renewals(idp)) == asked
+    assert len(store.rows) == 1
+
+
+def test_parallel_writes_share_checks_and_keep_the_session(writer, store, idp):
+    idp.before_answer = lambda _form: time.sleep(0.05)
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda _: writer.post("/data").status_code, range(8)))
+    assert answers == [200] * 8
+    assert len(store.rows) == 1
+    assert len(_renewals(idp)) < 8
+
+
+def test_a_write_never_relies_on_a_check_that_began_before_it(writer, store, idp):
+    decided, release = threading.Event(), threading.Event()
+
+    def hold(_form):
+        decided.set()
+        assert release.wait(5)
+
+    idp.before_answer = hold
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(writer.post, "/data")
+        assert decided.wait(5)  # its answer says the role is held
+        idp.roles = {}
+        second = pool.submit(writer.post, "/data")
+        time.sleep(0.2)  # the second now waits for the first
+        release.set()
+        assert first.result(5).status_code == 200
+        assert second.result(5).status_code == 401
+    assert not store.rows
+
+
+def test_two_workers_writing_at_once_do_not_end_the_session(cfg, writer, store, idp):
+    """Each has its own locks, so both spend one refresh token and one of them is refused."""
+    other = BrowserSessions(
+        app="chess", config=lambda: cfg, store=lambda: store, http=idp.http, keys=idp.keys
+    )
+    elsewhere = _writer(other, cookies={"chess_session": writer.cookies["chess_session"]})
+    first = threading.Event()
+
+    def slow_winner(_form):
+        if not first.is_set():
+            first.set()
+            time.sleep(0.3)  # the winner's new token is not stored yet when the loser is refused
+
+    idp.before_answer = slow_winner
+    with ThreadPoolExecutor(2) as pool:
+        won = pool.submit(writer.post, "/data")
+        assert first.wait(5)
+        lost = pool.submit(elsewhere.post, "/data")
+        assert (won.result(5).status_code, lost.result(5).status_code) == (200, 200)
+    assert len(store.rows) == 1
+
+
+@pytest.mark.parametrize("outage", ["down", "503", "server_error"])
+def test_an_outage_refuses_a_write_and_keeps_the_session(writer, store, idp, outage):
+    idp.down = outage == "down"
+    if outage != "down":
+        idp.status, idp.error = (503, None) if outage == "503" else (400, "server_error")
+    refused = writer.post("/data")
+    assert refused.status_code == 503
+    assert refused.headers["retry-after"]
+    assert writer.get("/data").status_code == 200
+    next(iter(store.rows.values())).renewed_at -= RENEW_AFTER_S
+    assert writer.get("/data").status_code == 503  # a read that is due can't be confirmed either
+    assert len(store.rows) == 1
+    idp.down, idp.status = False, 200
+    assert writer.post("/data").status_code == 200
+
+
+def test_a_refused_token_still_ends_the_session(writer, store, idp):
+    idp.status = 400
+    assert writer.post("/data").status_code == 401
     assert not store.rows
 
 
